@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  api:
+    name: API — tests Laravel
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api-laravel
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: karibu_dagoni_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo_mysql, bcmath
+          coverage: none
+
+      - name: Installer les dépendances (Composer)
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Générer la clé d'application
+        run: php artisan key:generate
+
+      - name: Tests (PHPUnit)
+        run: php artisan test
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USERNAME: root
+          DB_PASSWORD: root
+
+  web:
+    name: Web — lint, type-check et build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Karibu-client
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Installer les dépendances
+        run: bun install --frozen-lockfile
+
+      - name: Lint (ESLint)
+        run: bun run lint
+
+      - name: Type-check (tsc --noEmit)
+        run: bun run typecheck
+
+      - name: Build de production (Vite)
+        run: bun run build
+
+  mobile:
+    name: Mobile — analyse Flutter
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Installer les dépendances (pub)
+        run: flutter pub get
+
+      - name: Analyse (flutter analyze)
+        run: flutter analyze

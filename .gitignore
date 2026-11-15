@@ -1,0 +1,18 @@
+# Système / éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo
+
+# Logs et artefacts divers
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# Environnement local à la racine (chaque sous-projet gère le sien)
+/.env
+/.env.*
+
+# Les .gitignore de chaque sous-projet (api-laravel, Karibu-client, mobile)
+# complètent celui-ci pour leurs artefacts (vendor/, node_modules/, build/…).

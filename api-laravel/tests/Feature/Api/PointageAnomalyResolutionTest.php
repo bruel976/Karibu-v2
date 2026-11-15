@@ -148,7 +148,10 @@ class PointageAnomalyResolutionTest extends ApiTestCase
 
     public function test_la_suppression_de_la_derniere_anomalie_ouverte_retablit_le_statut(): void
     {
-        $tenant = $this->strictTenant();
+        // Seuil de retard large : le pointage est horodaté « maintenant » par le
+        // serveur, une heure réelle ne doit pas faire naître de retard et
+        // rendre le scénario dépendant de l'heure d'exécution.
+        $tenant = $this->strictTenant(['late_threshold_minutes' => 1440]);
         $employee = $this->employee($tenant);
         $admin = $this->tenantAdmin($tenant);
 
