@@ -3,55 +3,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:karibu_dagoni/core/models/forfait.dart';
 import 'package:karibu_dagoni/core/models/tenant.dart';
 
-/// Réponse type de `GET /admin/tenants` : le forfait n'est qu'un slug, le
-/// backend n'expose ni prix ni quotas ici.
+/// Réponse type de `GET /admin/tenants` : le forfait n'est qu'un slug
+/// (`plan_id`), le backend n'expose ni prix ni quotas ici. Les clés sont celles
+/// de l'API Laravel (anglais) : le mobile ne traduit pas le contrat.
 Map<String, dynamic> tenantJson({required String forfait}) => {
       'id': 't1',
-      'nom': 'Association Mlezi',
+      'name': 'Association Mlezi',
       'siret': '12345678900012',
-      'adresse': '12 rue de Mamoudzou, 97600',
-      'contact': {
-        'nom': 'Jean Dupont',
+      'address': '12 rue de Mamoudzou, 97600',
+      'contactUser': {
+        'first_name': 'Jean',
+        'last_name': 'Dupont',
         'email': 'contact@example.com',
-        'telephone': '0639112233',
+        'phone': '0639112233',
       },
-      'forfait': forfait,
-      'employesCount': 40,
+      'plan_id': forfait,
       'status': 'active',
-      'dateCreation': '2026-01-05',
-      'dateExpiration': '2027-01-05',
-      'mrr': 180,
+      'created_at': '2026-01-05',
+      'expires_on': '2027-01-05',
+      // `mrr` est sérialisé en chaîne décimale par l'API.
+      'mrr': '180.00',
     };
 
-/// Réponse type de `GET /forfaits` pour un super admin : catalogue libre,
-/// forfaits désactivés inclus.
+/// Réponse type de `GET /plans` pour un super admin : catalogue libre,
+/// forfaits désactivés inclus. La grille Laravel ne porte ni quota d'employés
+/// ni ordre d'affichage : seuls ces champs arrivent réellement.
 final catalogueJson = <Map<String, dynamic>>[
   {
     'id': 'starter',
-    'nom': 'Starter',
-    'prix': 29,
-    'maxEmployes': 5,
-    'admins': 2,
-    'actif': true,
-    'ordre': 1,
+    'name': 'Starter',
+    'monthly_price': '29.00',
+    'is_active': true,
   },
   {
     'id': 'asso_2026',
-    'nom': 'Associatif 2026',
-    'prix': 180,
-    'maxEmployes': 60,
-    'admins': 5,
-    'actif': true,
-    'ordre': 2,
+    'name': 'Associatif 2026',
+    'monthly_price': '180.00',
+    'is_active': true,
   },
   {
     'id': 'legacy-pro',
-    'nom': 'Pro (historique)',
-    'prix': 49,
-    'maxEmployes': 15,
-    'admins': 3,
-    'actif': false,
-    'ordre': 3,
+    'name': 'Pro (historique)',
+    'monthly_price': '49.00',
+    'is_active': false,
   },
 ];
 
@@ -67,10 +61,11 @@ void main() {
       final t = Tenant.fromJson(tenantJson(forfait: 'asso_2026'));
       final round = Tenant.fromJson(t.toJson());
       expect(round.forfait, 'asso_2026');
-      expect(t.toJson()['forfait'], 'asso_2026');
+      expect(t.toJson()['plan_id'], 'asso_2026');
       // Les autres champs ne sont pas perdus au passage.
       expect(round.nom, 'Association Mlezi');
-      expect(round.employesCount, 40);
+      // La liste admin ne compte plus les employés : null, jamais inventé.
+      expect(round.employesCount, isNull);
       expect(round.status, TenantStatus.active);
       expect(round.contact.email, 'contact@example.com');
     });
@@ -83,7 +78,7 @@ void main() {
 
     test('forfait absent ou vide : chaîne vide, pas de repli sur un forfait',
         () {
-      final missing = Tenant.fromJson({'id': 't1', 'nom': 'Sans forfait'});
+      final missing = Tenant.fromJson({'id': 't1', 'name': 'Sans forfait'});
       expect(missing.forfait, isEmpty);
 
       final blank = Tenant.fromJson(tenantJson(forfait: '   '));
@@ -94,16 +89,14 @@ void main() {
   group('ForfaitCatalog — croisement slug / catalogue serveur', () {
     final catalog = ForfaitCatalog.fromList(catalogueJson);
 
-    test('libellé et quota justes pour un forfait custom', () {
+    test('libellé juste pour un forfait custom', () {
       final t = Tenant.fromJson(tenantJson(forfait: 'asso_2026'));
       expect(catalog.labelFor(t.forfait), 'Associatif 2026');
-      expect(catalog.maxEmployesFor(t.forfait), 60);
     });
 
-    test('un forfait désactivé reste lisible, avec son vrai quota', () {
+    test('un forfait désactivé reste lisible dans le catalogue complet', () {
       final t = Tenant.fromJson(tenantJson(forfait: 'legacy-pro'));
       expect(catalog.labelFor(t.forfait), 'Pro (historique)');
-      expect(catalog.maxEmployesFor(t.forfait), 15);
       expect(catalog.isInactive(t.forfait), isTrue);
       // Non assignable, mais toujours présent dans le catalogue complet.
       expect(catalog.assignables.map((f) => f.id), isNot(contains('legacy-pro')));
@@ -118,15 +111,16 @@ void main() {
       expect(catalog.isInactive(t.forfait), isFalse);
     });
 
-    test('quota d\'un forfait inconnu : null, jamais celui d\'un autre', () {
+    test('quota : la grille Laravel n\'en porte plus — null pour tout slug', () {
+      // Le champ existe pour l'avenir, mais aucune réponse ne le renseigne :
+      // on n'affiche rien plutôt qu'un quota inventé.
+      expect(catalog.maxEmployesFor('asso_2026'), isNull);
+      expect(catalog.maxEmployesFor('starter'), isNull);
       expect(catalog.maxEmployesFor('forfait_supprime'), isNull);
       expect(catalog.maxEmployesFor(''), isNull);
-      // Le quota de starter ne fuit pas sur les slugs inconnus.
-      expect(catalog.maxEmployesFor('starter'), 5);
-      expect(catalog.maxEmployesFor('sTaRtEr'), isNull);
     });
 
-    test('catalogue vide (échec réseau) : aucun quota, libellé = slug', () {
+    test('catalogue vide (échec réseau) : libellé = slug humanisé', () {
       const empty = ForfaitCatalog.empty;
       expect(empty.isEmpty, isTrue);
       expect(empty.assignables, isEmpty);
@@ -135,33 +129,30 @@ void main() {
       expect(empty.labelFor(''), 'Aucun forfait');
     });
 
-    test('entrées sans id ignorées, tri par ordre puis nom', () {
+    test('entrées sans id ignorées, tri par nom', () {
       final c = ForfaitCatalog.fromList([
-        {'nom': 'Sans identifiant', 'prix': 10},
+        {'name': 'Sans identifiant', 'monthly_price': '10.00'},
         ...catalogueJson,
       ]);
       expect(c.all.length, 3);
-      expect(c.all.map((f) => f.id), ['starter', 'asso_2026', 'legacy-pro']);
+      // Pas d'ordre serveur : le tri retombe sur le nom.
+      expect(c.all.map((f) => f.id), ['asso_2026', 'legacy-pro', 'starter']);
     });
 
-    test('quota absent de la réponse : null plutôt que 0', () {
-      final c = ForfaitCatalog.fromList([
-        {'id': 'sur_mesure', 'nom': 'Sur mesure', 'prix': 0},
-      ]);
-      expect(c.maxEmployesFor('sur_mesure'), isNull);
-      expect(c['sur_mesure']!.prixLabel, 'Sur devis');
-      expect(c['asso_2026'], isNull);
+    test('prix : chaîne décimale parsée en euros entiers', () {
+      expect(catalog['starter']!.prix, 29);
+      expect(catalog['asso_2026']!.prix, 180);
     });
   });
 
   group('Présentation', () {
     test('prixLabel : 0 € vaut « sur devis »', () {
       expect(
-        Forfait.fromJson({'id': 'a', 'nom': 'A', 'prix': 0}).prixLabel,
+        Forfait.fromJson({'id': 'a', 'name': 'A', 'monthly_price': '0.00'}).prixLabel,
         'Sur devis',
       );
       expect(
-        Forfait.fromJson({'id': 'b', 'nom': 'B', 'prix': 180}).prixLabel,
+        Forfait.fromJson({'id': 'b', 'name': 'B', 'monthly_price': '180.00'}).prixLabel,
         '180 €/mois',
       );
     });

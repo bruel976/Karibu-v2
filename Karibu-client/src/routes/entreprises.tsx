@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AdminLayout } from "@/components/AdminLayout";
 import { useSafeAdminTenants, useSafePlans } from "@/api/hooks/safe-hooks";
 import { useCreateTenant, useUpdateTenant } from "@/api/hooks/mutations";
+import { useChangeTenantPlan, useRenewTenantSubscription } from "@/api/hooks/mutations";
 import { useKaribuApi } from "@/api/react-provider";
 import type { Tenant as ApiTenant, TenantCreateRequest } from "@/api/types";
 import {
@@ -279,6 +280,8 @@ function Entreprises() {
   });
   const createMutation = useCreateTenant();
   const updateMutation = useUpdateTenant();
+  const changePlanMutation = useChangeTenantPlan();
+  const renewMutation = useRenewTenantSubscription();
   const karibuApi = useKaribuApi();
   const { data: plansData } = useSafePlans({ page: 1, per_page: 100 });
 
@@ -383,6 +386,38 @@ function Entreprises() {
         error instanceof Error
           ? error.message
           : "Une erreur est survenue lors de l'enregistrement.",
+      );
+    }
+  };
+
+  const handleChangePlan = async () => {
+    if (!editingCompany) return;
+    if (!form.forfait) {
+      setNotice("Sélectionnez un forfait avant de valider le changement.");
+      return;
+    }
+    try {
+      await changePlanMutation.execute(editingCompany.id, form.forfait);
+      setNotice(`Le forfait de ${form.nom} a été remplacé.`);
+      void refetch();
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Une erreur est survenue lors du changement de forfait.",
+      );
+    }
+  };
+
+  const handleRenew = async () => {
+    if (!editingCompany) return;
+    try {
+      await renewMutation.execute(editingCompany.id, 30);
+      setNotice(`L'abonnement de ${form.nom} a été renouvelé de 30 jours.`);
+      void refetch();
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Une erreur est survenue lors du renouvellement.",
       );
     }
   };
@@ -1049,17 +1084,17 @@ function Entreprises() {
                   </label>
                   <div className="flex flex-wrap items-end gap-sm">
                     <button
-                      className="rounded-full bg-primary px-md py-sm text-caption text-on-primary"
-                      onClick={() => setNotice(`Le forfait de ${form.nom} sera remplacé.`)}
+                      className="rounded-full bg-primary px-md py-sm text-caption text-on-primary disabled:opacity-50"
+                      disabled={changePlanMutation.status === "pending" || !form.forfait}
+                      onClick={() => void handleChangePlan()}
                       type="button"
                     >
                       Changer forfait
                     </button>
                     <button
-                      className="rounded-full bg-surface-container-high px-md py-sm text-caption text-on-surface"
-                      onClick={() =>
-                        setNotice(`Renouvellement de ${form.nom} prévu pour 30 jours.`)
-                      }
+                      className="rounded-full bg-surface-container-high px-md py-sm text-caption text-on-surface disabled:opacity-50"
+                      disabled={renewMutation.status === "pending"}
+                      onClick={() => void handleRenew()}
                       type="button"
                     >
                       Renouveler 30 jours

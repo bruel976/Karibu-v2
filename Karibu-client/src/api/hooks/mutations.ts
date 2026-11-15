@@ -115,6 +115,10 @@ export function useDeleteTeamMember() {
   return useApiMutation((api) => (userId: string) => api.team.removeTeamMember(userId));
 }
 
+export function useHardDeleteTeamMember() {
+  return useApiMutation((api) => (userId: string) => api.team.hardRemoveTeamMember(userId));
+}
+
 export function useCreateBeneficiary() {
   return useApiMutation(
     (api) => (request: BeneficiaryCreateRequest) => api.team.createBeneficiary(request),
@@ -255,6 +259,30 @@ export function useUpdateSubscription() {
 export function useDeleteSubscription() {
   return useApiMutation(
     (api) => (subscriptionId: string) => api.admin.deleteSubscription(subscriptionId),
+  );
+}
+
+export function useChangeTenantPlan() {
+  return useApiMutation(
+    (api) => (tenantId: string, planId: string) => api.admin.changeTenantPlan(tenantId, planId),
+  );
+}
+
+export function useRenewTenantSubscription() {
+  return useApiMutation(
+    (api) => (tenantId: string, days: number) => api.admin.renewTenantSubscription(tenantId, days),
+  );
+}
+
+export function useSuspendTenantSubscription() {
+  return useApiMutation(
+    (api) => (tenantId: string) => api.admin.suspendTenantSubscription(tenantId),
+  );
+}
+
+export function useReactivateTenantSubscription() {
+  return useApiMutation(
+    (api) => (tenantId: string) => api.admin.reactivateTenantSubscription(tenantId),
   );
 }
 

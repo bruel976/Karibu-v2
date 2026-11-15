@@ -14,6 +14,10 @@ import {
 import { AdminLayout } from "@/components/AdminLayout";
 import { useSafeAdminSubscriptions, useSafePlans } from "@/api/hooks/safe-hooks";
 import { useCreateSubscription, useUpdateSubscription } from "@/api/hooks/mutations";
+import {
+  useSuspendTenantSubscription,
+  useReactivateTenantSubscription,
+} from "@/api/hooks/mutations";
 import type { Subscription as ApiSubscription } from "@/api/types";
 
 type SubscriptionStatus = "Actif" | "En attente" | "Suspendu";
@@ -25,6 +29,7 @@ type UiSubscription = {
   status: SubscriptionStatus;
   renewal: string;
   billing: "Mensuel" | "Annuel";
+  tenantId: string;
 };
 
 type SubscriptionForm = {
@@ -61,6 +66,7 @@ function toUiSubscription(api: ApiSubscription | Record<string, unknown>): UiSub
 
   return {
     id: raw.id,
+    tenantId: typeof raw.tenant_id === "string" ? raw.tenant_id : "",
     company:
       typeof raw["company"] === "string"
         ? raw["company"]
@@ -124,6 +130,8 @@ function Abonnements() {
   });
   const createMutation = useCreateSubscription();
   const updateMutation = useUpdateSubscription();
+  const suspendMutation = useSuspendTenantSubscription();
+  const reactivateMutation = useReactivateTenantSubscription();
   const { data: plansData } = useSafePlans({ page: 1, per_page: 100 });
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -194,7 +202,29 @@ function Abonnements() {
     }
   };
 
-  const action = (message: string) => setNotice(message);
+  const toggleSuspension = async (subscription: UiSubscription) => {
+    if (!subscription.tenantId) {
+      setNotice("Identifiant entreprise introuvable pour cet abonnement.");
+      return;
+    }
+    const suspending = subscription.status !== "Suspendu";
+    try {
+      if (suspending) {
+        await suspendMutation.execute(subscription.tenantId);
+        setNotice(`L'abonnement de ${subscription.company} a été suspendu.`);
+      } else {
+        await reactivateMutation.execute(subscription.tenantId);
+        setNotice(`L'abonnement de ${subscription.company} a été réactivé.`);
+      }
+      void refetch();
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Une erreur est survenue lors du changement de statut.",
+      );
+    }
+  };
 
   const filteredSubscriptions = useMemo(
     () =>
@@ -414,11 +444,13 @@ function Abonnements() {
                             <Pencil className="size-5" />
                           </button>
                           <button
-                            aria-label={`Suspendre l'abonnement de ${subscription.company}`}
+                            aria-label={`${subscription.status === "Suspendu" ? "Réactiver" : "Suspendre"} l'abonnement de ${subscription.company}`}
                             className="rounded-full p-xs text-on-surface-variant hover:bg-error-container hover:text-error"
-                            onClick={() =>
-                              action(`L'abonnement de ${subscription.company} a été suspendu.`)
+                            disabled={
+                              subscription.status !== "Actif" && subscription.status !== "Suspendu"
                             }
+                            onClick={() => void toggleSuspension(subscription)}
+                            title={subscription.status === "Suspendu" ? "Réactiver" : "Suspendre"}
                             type="button"
                           >
                             <CirclePause className="size-5" />

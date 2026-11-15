@@ -36,6 +36,11 @@ export class TeamService {
     return response;
   }
 
+  async hardRemoveTeamMember(userId: string): Promise<{ message: string }> {
+    const response = await this.client.delete<{ message: string }>(`/tenant/team/${userId}/hard`);
+    return response;
+  }
+
   async removeTeamMember(userId: string): Promise<{ message: string }> {
     const response = await this.client.delete<{ message: string }>(`/tenant/team/${userId}`);
     return response;

@@ -2,9 +2,9 @@
  * Tests for Safe Hooks with Fallback System
  *
  * These tests verify that:
- * 1. Safe hooks return mock data when API fails
+ * 1. Safe hooks return an explicit error when API fails in real mode
  * 2. Safe hooks return real data when API succeeds
- * 3. isUsingFallback flag is set correctly
+ * 3. isUsingFallback flag is only set in mock-demo mode
  * 4. Error is captured and logged
  */
 
@@ -25,7 +25,7 @@ describe("Safe Hooks - Fallback System", () => {
   });
 
   describe("useSafeAsync", () => {
-    it("should return mock data when API fails", async () => {
+    it("should return an explicit error when API fails (real mode)", async () => {
       // Create a promise that rejects
       const failingPromise = Promise.reject(new Error("API unavailable"));
 
@@ -36,12 +36,12 @@ describe("Safe Hooks - Fallback System", () => {
 
       // After the hook effect runs
       await waitFor(() => {
-        expect(result.current.status).toBe("success");
+        expect(result.current.status).toBe("error");
       });
 
-      // Should have mock data even though API failed
-      expect(result.current.data).toEqual({ user: null });
-      expect(result.current.isUsingFallback).toBe(true);
+      // No mock data is served in real mode : the failure is exposed.
+      expect(result.current.data).toBeNull();
+      expect(result.current.isUsingFallback).toBe(false);
       expect(result.current.error).not.toBeNull();
     });
 
@@ -60,11 +60,11 @@ describe("Safe Hooks - Fallback System", () => {
       expect(result.current.error).toBeNull();
     });
 
-    it("should trigger fallbackManager when API fails", async () => {
+    it("should trigger fallbackManager error tracking when API fails", async () => {
       const failingPromise = Promise.reject(new Error("API unavailable"));
 
       const spy = jest.fn();
-      fallbackManager.setOnFallback(spy);
+      fallbackManager.setOnError(spy);
 
       renderHook(() => useSafeAsync(failingPromise, { data: null }));
 
@@ -75,35 +75,35 @@ describe("Safe Hooks - Fallback System", () => {
   });
 
   describe("useSafeCurrentUser", () => {
-    it("should return mock user when API fails", async () => {
-      // Mock the API client to fail
+    it("should return an error when API fails (real mode)", async () => {
       const { result } = renderHook(() => useSafeCurrentUser());
 
       await waitFor(() => {
         expect(result.current.status).not.toBe("pending");
       });
 
-      // Should have mock user data
-      expect(result.current.data).toBeDefined();
-      expect(result.current.isUsingFallback).toBe(true);
+      // Real mode : no mock user is served on failure.
+      expect(result.current.data).toBeNull();
+      expect(result.current.status).toBe("error");
+      expect(result.current.isUsingFallback).toBe(false);
     });
   });
 
   describe("useSafeInvoices", () => {
-    it("should return mock invoices when API fails", async () => {
+    it("should return an error when API fails (real mode)", async () => {
       const { result } = renderHook(() => useSafeInvoices({ page: 1, perPage: 10 }));
 
       await waitFor(() => {
         expect(result.current.status).not.toBe("pending");
       });
 
-      // Should have mock invoice data
-      expect(result.current.data?.data).toBeDefined();
-      expect(result.current.data?.data.length).toBeGreaterThan(0);
-      expect(result.current.isUsingFallback).toBe(true);
+      // Real mode : no mock invoice data is served on failure.
+      expect(result.current.data).toBeNull();
+      expect(result.current.status).toBe("error");
+      expect(result.current.isUsingFallback).toBe(false);
     });
 
-    it("should have proper pagination info", async () => {
+    it("should have proper pagination info when API succeeds", async () => {
       const { result } = renderHook(() => useSafeInvoices({ page: 1, perPage: 5 }));
 
       await waitFor(() => {
@@ -117,7 +117,7 @@ describe("Safe Hooks - Fallback System", () => {
       expect(pagination?.last_page).toBeDefined();
     });
 
-    it("should handle different page numbers", async () => {
+    it("should handle different page numbers when API succeeds", async () => {
       const { result } = renderHook(() => useSafeInvoices({ page: 2, perPage: 5 }));
 
       await waitFor(() => {
@@ -151,26 +151,22 @@ describe("Safe Hooks - Fallback System", () => {
 
   describe("Fallback Manager", () => {
     it("should track fallback events", () => {
-      const notification = {
-        endpoint: "GET /api/invoices",
-        error: new Error("API down"),
-        timestamp: Date.now(),
-      };
-
-      fallbackManager.registerFallback(notification);
+      fallbackManager.registerFallback("GET /api/invoices", new Error("API down"));
 
       const fallbacks = fallbackManager.getFallbacks();
       expect(fallbacks.length).toBeGreaterThan(0);
     });
 
-    it("should check if in fallback mode", () => {
-      const notification = {
-        endpoint: "GET /api/invoices",
-        error: new Error("API down"),
-        timestamp: Date.now(),
-      };
+    it("should track API errors separately from fallbacks", () => {
+      fallbackManager.registerApiError("GET /api/invoices", new Error("API down"));
 
-      fallbackManager.registerFallback(notification);
+      const errors = fallbackManager.getErrors();
+      expect(errors.length).toBeGreaterThan(0);
+      expect(errors[errors.length - 1].type).toBe("error");
+    });
+
+    it("should check if in fallback mode", () => {
+      fallbackManager.registerFallback("GET /api/invoices", new Error("API down"));
 
       expect(fallbackManager.isUsingFallback()).toBe(true);
     });
@@ -179,13 +175,7 @@ describe("Safe Hooks - Fallback System", () => {
       const callback = jest.fn();
       fallbackManager.setOnFallback(callback);
 
-      const notification = {
-        endpoint: "GET /api/invoices",
-        error: new Error("API down"),
-        timestamp: Date.now(),
-      };
-
-      fallbackManager.registerFallback(notification);
+      fallbackManager.registerFallback("GET /api/invoices", new Error("API down"));
 
       expect(callback).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -199,13 +189,7 @@ describe("Safe Hooks - Fallback System", () => {
 
       fallbackManager.setLogging(true);
 
-      const notification = {
-        endpoint: "GET /api/invoices",
-        error: new Error("API down"),
-        timestamp: Date.now(),
-      };
-
-      fallbackManager.registerFallback(notification);
+      fallbackManager.registerFallback("GET /api/invoices", new Error("API down"));
 
       expect(consoleSpy).toHaveBeenCalled();
 
@@ -279,11 +263,12 @@ describe("Safe Hooks - Fallback System", () => {
       const { result, rerender } = renderHook(() => useSafeAsync(intermittentAPI(), null));
 
       await waitFor(() => {
-        expect(result.current.status).toBe("success");
+        expect(result.current.status).toBe("error");
       });
 
-      // First call should have used fallback
-      expect(result.current.isUsingFallback).toBe(true);
+      // First call is an explicit error, no mock data served
+      expect(result.current.isUsingFallback).toBe(false);
+      expect(result.current.data).toBeNull();
 
       // Second call should get real data
       rerender();

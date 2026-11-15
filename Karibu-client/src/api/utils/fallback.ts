@@ -1,7 +1,7 @@
 /**
  * Fallback Manager
- * Provides mock data when API is unavailable
- * Automatically logs fallback usage for debugging
+ * Distinct mock-data fallback (dev/demo) from real API errors (production).
+ * Logs both for debugging and notifies subscribers.
  */
 
 export interface FallbackNotification {
@@ -13,18 +13,32 @@ export interface FallbackNotification {
 
 export class FallbackManager {
   private fallbacks: FallbackNotification[] = [];
-  private onFallback?: (notification: FallbackNotification) => void;
+  private errors: FallbackNotification[] = [];
+  private onFallbackListeners = new Set<(notification: FallbackNotification) => void>();
+  private onErrorListeners = new Set<(notification: FallbackNotification) => void>();
   private enableLogging: boolean = true;
 
   constructor() {
     this.fallbacks = [];
+    this.errors = [];
   }
 
   /**
-   * Set callback for fallback notifications
+   * Subscribe to fallback (mock data) notifications.
+   * Returns an unsubscribe function; multiple listeners are supported.
    */
-  setOnFallback(callback: (notification: FallbackNotification) => void) {
-    this.onFallback = callback;
+  setOnFallback(callback: (notification: FallbackNotification) => void): () => void {
+    this.onFallbackListeners.add(callback);
+    return () => this.onFallbackListeners.delete(callback);
+  }
+
+  /**
+   * Subscribe to API error notifications (no mock data served).
+   * Returns an unsubscribe function; multiple listeners are supported.
+   */
+  setOnError(callback: (notification: FallbackNotification) => void): () => void {
+    this.onErrorListeners.add(callback);
+    return () => this.onErrorListeners.delete(callback);
   }
 
   /**
@@ -35,7 +49,7 @@ export class FallbackManager {
   }
 
   /**
-   * Register a fallback usage
+   * Register a mock-data fallback usage (dev/demo mode only)
    */
   registerFallback(endpoint: string, error?: Error) {
     const notification: FallbackNotification = {
@@ -51,7 +65,29 @@ export class FallbackManager {
       console.warn(`[API Fallback] ${notification.message}`);
     }
 
-    this.onFallback?.(notification);
+    this.onFallbackListeners.forEach((listener) => listener(notification));
+
+    return notification;
+  }
+
+  /**
+   * Register an API failure where no mock data was served (production).
+   */
+  registerApiError(endpoint: string, error: Error) {
+    const notification: FallbackNotification = {
+      type: "error",
+      message: `Échec de l'appel ${endpoint} : ${error.message}`,
+      timestamp: new Date(),
+      endpoint,
+    };
+
+    this.errors.push(notification);
+
+    if (this.enableLogging) {
+      console.error(`[API Error] ${notification.message}`);
+    }
+
+    this.onErrorListeners.forEach((listener) => listener(notification));
 
     return notification;
   }
@@ -64,17 +100,32 @@ export class FallbackManager {
   }
 
   /**
-   * Clear fallback history
+   * Get all API error notifications
    */
-  clearFallbacks() {
-    this.fallbacks = [];
+  getErrors(): FallbackNotification[] {
+    return [...this.errors];
   }
 
   /**
-   * Check if using fallback mode
+   * Clear notification history
+   */
+  clearFallbacks() {
+    this.fallbacks = [];
+    this.errors = [];
+  }
+
+  /**
+   * Check if using mock-data fallback mode
    */
   isUsingFallback(): boolean {
     return this.fallbacks.length > 0;
+  }
+
+  /**
+   * Check if any API error occurred
+   */
+  hasErrors(): boolean {
+    return this.errors.length > 0;
   }
 
   /**
@@ -82,6 +133,13 @@ export class FallbackManager {
    */
   getLastFallback(): FallbackNotification | null {
     return this.fallbacks[this.fallbacks.length - 1] || null;
+  }
+
+  /**
+   * Get last API error
+   */
+  getLastError(): FallbackNotification | null {
+    return this.errors[this.errors.length - 1] || null;
   }
 }
 

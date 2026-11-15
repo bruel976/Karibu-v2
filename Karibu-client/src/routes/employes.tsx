@@ -6,7 +6,7 @@ import { useSafeTeamMembers } from "@/api/hooks/safe-hooks";
 import {
   useCreateTeamMember,
   useUpdateTeamMember,
-  useDeleteTeamMember,
+  useHardDeleteTeamMember,
 } from "@/api/hooks/mutations";
 import type { TeamUser, UserCreateRequest } from "@/api/types";
 
@@ -172,7 +172,7 @@ function Employes() {
   });
   const createMutation = useCreateTeamMember();
   const updateMutation = useUpdateTeamMember();
-  const deleteMutation = useDeleteTeamMember();
+  const hardDeleteMutation = useHardDeleteTeamMember();
 
   const [isOpen, setIsOpen] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
@@ -239,10 +239,29 @@ function Employes() {
     }
   };
 
+  const toggleEmployeeStatus = async (employee: Employee) => {
+    const nextStatus = employee.status === "actif" ? "inactive" : "active";
+    try {
+      await updateMutation.execute(employee.id, { status: nextStatus });
+      setNotice(
+        nextStatus === "inactive"
+          ? `${employee.prenom} ${employee.nom} a été désactivé.`
+          : `${employee.prenom} ${employee.nom} a été réactivé.`,
+      );
+      void refetch();
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Une erreur est survenue lors du changement de statut.",
+      );
+    }
+  };
+
   const handleDelete = async (employee: Employee) => {
     if (!window.confirm("Cette suppression est définitive. Continuer ?")) return;
     try {
-      await deleteMutation.execute(employee.id);
+      await hardDeleteMutation.execute(employee.id);
       setNotice(`${employee.prenom} ${employee.nom} a été supprimé.`);
       void refetch();
     } catch (error) {
@@ -268,7 +287,7 @@ function Employes() {
     status === "pending" ||
     createMutation.status === "pending" ||
     updateMutation.status === "pending" ||
-    deleteMutation.status === "pending";
+    hardDeleteMutation.status === "pending";
 
   return (
     <AdminLayout allowedRoles={["tenant_admin"]}>
@@ -381,12 +400,15 @@ function Employes() {
                           <Pencil className="size-5" />
                         </button>
                         <button
-                          aria-label="Désactiver l'employé"
-                          className="rounded-full p-xs text-on-surface-variant hover:bg-error-container hover:text-error"
-                          onClick={() =>
-                            setNotice(`${employee.prenom} ${employee.nom} a été désactivé.`)
+                          aria-label={
+                            employee.status === "actif"
+                              ? "Désactiver l'employé"
+                              : "Réactiver l'employé"
                           }
-                          title="Désactiver"
+                          className="rounded-full p-xs text-on-surface-variant hover:bg-error-container hover:text-error"
+                          disabled={updateMutation.status === "pending"}
+                          onClick={() => void toggleEmployeeStatus(employee)}
+                          title={employee.status === "actif" ? "Désactiver" : "Réactiver"}
                           type="button"
                         >
                           <UserX className="size-5" />

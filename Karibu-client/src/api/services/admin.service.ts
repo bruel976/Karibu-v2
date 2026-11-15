@@ -150,6 +150,41 @@ export class AdminService {
     return response;
   }
 
+  /**
+   * Cycle de vie de l'abonnement courant d'un tenant. Le pilotage se fait par
+   * tenant (et non par identifiant d'abonnement) : c'est le tenant que
+   * l'exploitant connaît, et son abonnement courant qui bouge.
+   */
+  async changeTenantPlan(tenantId: string, planId: string): Promise<Record<string, unknown>> {
+    const response = await this.client.patch<Record<string, unknown>>(
+      `/admin/subscriptions/tenant/${tenantId}/plan`,
+      { plan_id: planId },
+    );
+    return response;
+  }
+
+  async renewTenantSubscription(tenantId: string, days: number): Promise<Record<string, unknown>> {
+    const response = await this.client.patch<Record<string, unknown>>(
+      `/admin/subscriptions/tenant/${tenantId}/renew`,
+      { days },
+    );
+    return response;
+  }
+
+  async suspendTenantSubscription(tenantId: string): Promise<Record<string, unknown>> {
+    const response = await this.client.patch<Record<string, unknown>>(
+      `/admin/subscriptions/tenant/${tenantId}/suspend`,
+    );
+    return response;
+  }
+
+  async reactivateTenantSubscription(tenantId: string): Promise<Record<string, unknown>> {
+    const response = await this.client.patch<Record<string, unknown>>(
+      `/admin/subscriptions/tenant/${tenantId}/reactivate`,
+    );
+    return response;
+  }
+
   async createSubscription(
     subscription: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {

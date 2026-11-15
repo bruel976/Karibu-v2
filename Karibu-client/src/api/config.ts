@@ -122,9 +122,9 @@ export const prodConfig = {
  * En l'absence de variable d'environnement, l'API réelle est désormais la
  * source de vérité partout : les dashboards et les données doivent refléter
  * l'état réel de la base. Le mock reste disponible en opt-in explicite
- * (VITE_ENABLE_MOCK_AUTH=true) pour les démos hors ligne ; les safe hooks
- * basculent de toute façon sur les mocks si l'API est injoignable, en
- * affichant le bandeau « mode démonstration ».
+ * (VITE_ENABLE_MOCK_AUTH=true) pour les démos hors ligne. En mode réel, une
+ * panne API est exposée comme une erreur explicite (status "error") — aucune
+ * donnée de démo n'est servie silencieusement à la place.
  */
 export function isMockAuthEnabled(): boolean {
   const value = getEnv("VITE_ENABLE_MOCK_AUTH", "");

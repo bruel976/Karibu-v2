@@ -1,6 +1,9 @@
 /**
- * Safe API Hooks with Automatic Fallback to Mock Data
- * These hooks automatically use mock data if API fails
+ * Safe API Hooks
+ * Les hooks exposent les pannes API comme des erreurs explicites (status
+ * "error") : aucune donnée de démo n'est servie silencieusement en mode réel.
+ * Les mocks ne sont servis que par le mode démonstration explicite
+ * (VITE_ENABLE_MOCK_AUTH=true, voir ../config).
  */
 
 import { useEffect, useState } from "react";
@@ -82,16 +85,21 @@ function useSafeAsync<T>(
       return response;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
-      fallbackManager.registerFallback(endpoint, err);
+
+      // Mode réel : la panne API est exposée comme une erreur explicite.
+      // Aucune donnée de démo n'est servie à la place — un dashboard fictif
+      // laisserait prendre des décisions sur de faux chiffres. Les mocks ne
+      // sont servis que par le mode démonstration (isMockAuthEnabled).
+      fallbackManager.registerApiError(endpoint, err);
 
       setState({
-        data: fallbackData,
-        status: "success",
+        data: null,
+        status: "error",
         error: err,
-        isUsingFallback: true,
+        isUsingFallback: false,
       });
 
-      return fallbackData;
+      return null;
     }
   };
 
@@ -533,17 +541,23 @@ export function useFallbackStatus() {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    fallbackManager.setOnFallback((notification) => {
-      setIsUsingFallback(true);
-      setMessage(`Using demo data for ${notification.endpoint}. Check your API connection.`);
+    const notify = (notification: { type: string; message: string }) => {
+      if (notification.type !== "error") {
+        setIsUsingFallback(true);
+      }
+      setMessage(notification.message);
 
       // Auto-hide after 5 seconds
-      const timer = setTimeout(() => {
-        setMessage(null);
-      }, 5000);
+      setTimeout(() => setMessage(null), 5000);
+    };
 
-      return () => clearTimeout(timer);
-    });
+    const unsubscribeFallback = fallbackManager.setOnFallback(notify);
+    const unsubscribeError = fallbackManager.setOnError(notify);
+
+    return () => {
+      unsubscribeFallback();
+      unsubscribeError();
+    };
   }, []);
 
   return {
@@ -560,15 +574,13 @@ export function useIsFallbackMode(): boolean {
   const [isFallback, setIsFallback] = useState(false);
 
   useEffect(() => {
-    const checkFallback = () => {
-      setIsFallback(fallbackManager.isUsingFallback());
-    };
+    setIsFallback(fallbackManager.isUsingFallback());
 
-    fallbackManager.setOnFallback(() => {
+    const unsubscribe = fallbackManager.setOnFallback(() => {
       setIsFallback(true);
     });
 
-    checkFallback();
+    return unsubscribe;
   }, []);
 
   return isFallback;
