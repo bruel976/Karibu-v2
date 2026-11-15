@@ -25,6 +25,7 @@ import {
   Invitation,
   Beneficiary,
   WebhookSubscription,
+  WebhookDelivery,
   Report,
   PaginatedResponse,
 } from "../types";
@@ -433,12 +434,36 @@ export const MOCK_WEBHOOKS: WebhookSubscription[] = [
   {
     id: "webhook-1",
     url: "https://example.com/webhooks/payroll",
-    events: ["payroll.completed", "payroll.failed"],
+    events: ["export.ready", "period.closed"],
   },
   {
     id: "webhook-2",
     url: "https://example.com/webhooks/invoice",
     events: ["invoice.paid", "invoice.overdue"],
+  },
+];
+
+// Mock Webhook Deliveries
+export const MOCK_WEBHOOK_DELIVERIES: WebhookDelivery[] = [
+  {
+    id: "delivery-1",
+    webhook_id: "webhook-1",
+    event: "invoice.paid",
+    status: "success",
+    attempts: 1,
+    response_code: 200,
+    response: "OK",
+    delivered_at: "2026-11-10T09:30:00Z",
+  },
+  {
+    id: "delivery-2",
+    webhook_id: "webhook-1",
+    event: "invoice.overdue",
+    status: "failed",
+    attempts: 6,
+    response_code: 500,
+    response: "Internal Server Error",
+    delivered_at: "2026-11-12T15:12:00Z",
   },
 ];
 

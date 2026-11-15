@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AdminLayout } from "@/components/AdminLayout";
 import { VentilationSection } from "@/components/paie/VentilationSection";
+import { PeriodsSection } from "@/components/paie/PeriodsSection";
 import { PayrollLinesSection } from "@/components/paie/PayrollLinesSection";
 import { ExportSection } from "@/components/paie/ExportSection";
 import { PayrollItemsSection } from "@/components/paie/PayrollItemsSection";
@@ -13,6 +14,7 @@ const TABS = [
   { id: "ventilation", label: "Ventilation" },
   { id: "lignes", label: "Lignes de paie" },
   { id: "export", label: "Export" },
+  { id: "periodes", label: "Périodes" },
   { id: "rubriques", label: "Rubriques" },
   { id: "mappings", label: "Mappings" },
   { id: "profils", label: "Profils d'export" },
@@ -74,6 +76,7 @@ function Paie() {
           )}
           {activeTab === "lignes" && <PayrollLinesSection refreshKey={linesRefreshKey} />}
           {activeTab === "export" && <ExportSection />}
+          {activeTab === "periodes" && <PeriodsSection />}
           {activeTab === "rubriques" && <PayrollItemsSection />}
           {activeTab === "mappings" && <MappingsSection />}
           {activeTab === "profils" && <ProfilesSection />}

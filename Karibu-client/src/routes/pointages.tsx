@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Download, X } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
 import { useSafePointages } from "@/api/hooks/safe-hooks";
-import { useResolvePointageAnomaly } from "@/api/hooks/mutations";
+import { useResolvePointageAnomaly, useUpdatePointage } from "@/api/hooks/mutations";
 import type { Pointage as ApiPointage, PointageAnomaly as ApiPointageAnomaly } from "@/api/types";
 
 type Status = "termine" | "enCours" | "anomalie" | "nonCommence";
@@ -555,6 +555,10 @@ function Pointages() {
             setSelected((current) => (current ? applyAnomalyUpdate(current, updated) : current));
             void refetch();
           }}
+          onCorrected={(updated) => {
+            setSelected((current) => (current ? toUiPointage(updated) : current));
+            void refetch();
+          }}
         />
       )}
     </AdminLayout>
@@ -565,20 +569,27 @@ function PointageDetail({
   pointage,
   onClose,
   onAnomalyResolved,
+  onCorrected,
 }: {
   pointage: UiPointage;
   onClose: () => void;
   onAnomalyResolved: (anomaly: ApiPointageAnomaly) => void;
+  onCorrected: (updated: ApiPointage) => void;
 }) {
   const location = pointage.arrivee?.localisation ?? pointage.depart?.localisation;
   const mapUrl = location ? createOpenStreetMapUrl(location.lat, location.lng) : null;
   const resolveMutation = useResolvePointageAnomaly();
+  const updateMutation = useUpdatePointage();
   const [resolution, setResolution] = useState<{
     anomalyId: string;
     action: "resolved" | "dismissed";
   } | null>(null);
   const [note, setNote] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [correction, setCorrection] = useState({
+    arrival: pointage.arrivee?.heure ?? "",
+    departure: pointage.depart?.heure ?? "",
+  });
 
   const openCount = (pointage.anomalies ?? []).filter(
     (anomaly) => (anomaly.status ?? "open") === "open",
@@ -603,6 +614,32 @@ function PointageDetail({
       onAnomalyResolved(updated);
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "L'enregistrement a échoué.");
+    }
+  };
+
+  // La correction d'horaires est laissée à la discrétion de l'administration ;
+  // le serveur rejoue la détection d'anomalies sur les nouvelles valeurs et
+  // lève/rejoue les constats automatiques en conséquence.
+  const submitCorrection = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFeedback(null);
+
+    const arrival = correction.arrival.trim();
+    const departure = correction.departure.trim();
+    if (!arrival) {
+      setFeedback("L'heure d'arrivée est obligatoire.");
+      return;
+    }
+
+    try {
+      const updated = await updateMutation.execute(pointage.id, {
+        arrival_time: arrival,
+        ...(departure ? { departure_time: departure } : { departure_time: null }),
+      });
+      setFeedback("Le pointage a été corrigé.");
+      onCorrected(updated as ApiPointage);
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "La correction a échoué.");
     }
   };
 
@@ -683,6 +720,46 @@ function PointageDetail({
                   {pointage.duree ?? "-"}
                 </p>
               </div>
+            </section>
+            <section>
+              <h3 className="font-headline-md text-headline-md text-on-surface">
+                Corriger les horaires
+              </h3>
+              <form
+                className="mt-sm flex flex-wrap items-end gap-sm rounded-xl bg-surface-container-low p-md"
+                onSubmit={submitCorrection}
+              >
+                <label className="flex flex-col gap-xs">
+                  <span className="text-caption text-on-surface-variant">Arrivée</span>
+                  <input
+                    className="rounded-lg bg-surface-container-lowest px-sm py-xs text-on-surface"
+                    onChange={(event) =>
+                      setCorrection({ ...correction, arrival: event.target.value })
+                    }
+                    required
+                    type="time"
+                    value={correction.arrival}
+                  />
+                </label>
+                <label className="flex flex-col gap-xs">
+                  <span className="text-caption text-on-surface-variant">Départ</span>
+                  <input
+                    className="rounded-lg bg-surface-container-lowest px-sm py-xs text-on-surface"
+                    onChange={(event) =>
+                      setCorrection({ ...correction, departure: event.target.value })
+                    }
+                    type="time"
+                    value={correction.departure}
+                  />
+                </label>
+                <button
+                  className="rounded-full bg-primary px-md py-sm text-caption text-on-primary disabled:opacity-50"
+                  disabled={updateMutation.status === "pending"}
+                  type="submit"
+                >
+                  {updateMutation.status === "pending" ? "Enregistrement…" : "Appliquer"}
+                </button>
+              </form>
             </section>
             {pointage.anomalies && pointage.anomalies.length > 0 && (
               <section>

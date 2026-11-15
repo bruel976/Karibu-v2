@@ -30,6 +30,7 @@ import {
   MOCK_PAYROLL_FILES,
   MOCK_PAYROLL_ALLOCATION,
   MOCK_WEBHOOKS,
+  MOCK_WEBHOOK_DELIVERIES,
   MOCK_REPORTS,
   MOCK_TENANT_DASHBOARD,
   MOCK_TENANT_SETTINGS,
@@ -395,6 +396,23 @@ export function useSafeWebhooks(params?: Record<string, unknown>) {
     () => karibuApi.webhooks.listWebhooks(params),
     createMockPaginatedResponse(MOCK_WEBHOOKS, page, perPage),
     "/tenant/webhooks",
+  );
+}
+
+/**
+ * Journal de livraison d'un webhook. Ne se déclenche pas tout seul :
+ * la page appelle `execute()` quand l'utilisateur ouvre le journal.
+ */
+export function useSafeWebhookDeliveries(webhookId: string) {
+  const karibuApi = useKaribuApi();
+  const page = 1;
+  const perPage = 50;
+
+  return useSafeAsync(
+    () => karibuApi.webhooks.listWebhookDeliveries(webhookId, { page, per_page: perPage }),
+    createMockPaginatedResponse(MOCK_WEBHOOK_DELIVERIES, page, perPage),
+    `/tenant/webhooks/${webhookId}/deliveries`,
+    !!webhookId,
   );
 }
 

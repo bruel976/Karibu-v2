@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/theme.dart';
@@ -112,6 +113,8 @@ class _AdminBeneficiairesSectionState
                         onEdit: () => _showFormSheet(context, existing: b),
                         onDelete: () => _confirmDelete(context, b),
                         onToggleStatus: () => _toggleStatus(b),
+                        onSignature: () => context
+                            .push('/admin/beneficiaires/${b.id}/signature'),
                       ),
                     )),
             ],
@@ -431,12 +434,14 @@ class _BeneficiaryCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onToggleStatus;
+  final VoidCallback onSignature;
 
   const _BeneficiaryCard({
     required this.beneficiary,
     required this.onEdit,
     required this.onDelete,
     required this.onToggleStatus,
+    required this.onSignature,
   });
 
   @override
@@ -524,6 +529,13 @@ class _BeneficiaryCard extends StatelessWidget {
                 icon: LucideIcons.pencil,
                 tooltip: 'Modifier',
                 onPressed: onEdit,
+              ),
+              KaribuIconButton(
+                icon: LucideIcons.penLine,
+                tooltip: beneficiary.hasSignatureReference
+                    ? 'Refaire la signature de référence'
+                    : 'Capturer la signature de référence',
+                onPressed: onSignature,
               ),
               KaribuIconButton(
                 icon: isActif

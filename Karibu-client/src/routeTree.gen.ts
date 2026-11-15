@@ -17,12 +17,14 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as EmployesRouteImport } from './routes/employes'
 import { Route as EntreprisesRouteImport } from './routes/entreprises'
 import { Route as EquipeRouteImport } from './routes/equipe'
+import { Route as FacturesRouteImport } from './routes/factures'
 import { Route as ForfaitsRouteImport } from './routes/forfaits'
 import { Route as JournalRouteImport } from './routes/journal'
 import { Route as PaieRouteImport } from './routes/paie'
 import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as PointagesRouteImport } from './routes/pointages'
 import { Route as UtilisateursRouteImport } from './routes/utilisateurs'
+import { Route as WebhooksRouteImport } from './routes/webhooks'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +66,11 @@ const EquipeRoute = EquipeRouteImport.update({
   path: '/equipe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FacturesRoute = FacturesRouteImport.update({
+  id: '/factures',
+  path: '/factures',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForfaitsRoute = ForfaitsRouteImport.update({
   id: '/forfaits',
   path: '/forfaits',
@@ -94,6 +101,11 @@ const UtilisateursRoute = UtilisateursRouteImport.update({
   path: '/utilisateurs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WebhooksRoute = WebhooksRouteImport.update({
+  id: '/webhooks',
+  path: '/webhooks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -104,12 +116,14 @@ export interface FileRoutesByFullPath {
   '/employes': typeof EmployesRoute
   '/entreprises': typeof EntreprisesRoute
   '/equipe': typeof EquipeRoute
+  '/factures': typeof FacturesRoute
   '/forfaits': typeof ForfaitsRoute
   '/journal': typeof JournalRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
   '/pointages': typeof PointagesRoute
   '/utilisateurs': typeof UtilisateursRoute
+  '/webhooks': typeof WebhooksRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -120,12 +134,14 @@ export interface FileRoutesByTo {
   '/employes': typeof EmployesRoute
   '/entreprises': typeof EntreprisesRoute
   '/equipe': typeof EquipeRoute
+  '/factures': typeof FacturesRoute
   '/forfaits': typeof ForfaitsRoute
   '/journal': typeof JournalRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
   '/pointages': typeof PointagesRoute
   '/utilisateurs': typeof UtilisateursRoute
+  '/webhooks': typeof WebhooksRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -137,12 +153,14 @@ export interface FileRoutesById {
   '/employes': typeof EmployesRoute
   '/entreprises': typeof EntreprisesRoute
   '/equipe': typeof EquipeRoute
+  '/factures': typeof FacturesRoute
   '/forfaits': typeof ForfaitsRoute
   '/journal': typeof JournalRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
   '/pointages': typeof PointagesRoute
   '/utilisateurs': typeof UtilisateursRoute
+  '/webhooks': typeof WebhooksRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -155,12 +173,14 @@ export interface FileRouteTypes {
     | '/employes'
     | '/entreprises'
     | '/equipe'
+    | '/factures'
     | '/forfaits'
     | '/journal'
     | '/paie'
     | '/parametres'
     | '/pointages'
     | '/utilisateurs'
+    | '/webhooks'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -171,12 +191,14 @@ export interface FileRouteTypes {
     | '/employes'
     | '/entreprises'
     | '/equipe'
+    | '/factures'
     | '/forfaits'
     | '/journal'
     | '/paie'
     | '/parametres'
     | '/pointages'
     | '/utilisateurs'
+    | '/webhooks'
   id:
     | '__root__'
     | '/'
@@ -187,12 +209,14 @@ export interface FileRouteTypes {
     | '/employes'
     | '/entreprises'
     | '/equipe'
+    | '/factures'
     | '/forfaits'
     | '/journal'
     | '/paie'
     | '/parametres'
     | '/pointages'
     | '/utilisateurs'
+    | '/webhooks'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -204,12 +228,14 @@ export interface RootRouteChildren {
   EmployesRoute: typeof EmployesRoute
   EntreprisesRoute: typeof EntreprisesRoute
   EquipeRoute: typeof EquipeRoute
+  FacturesRoute: typeof FacturesRoute
   ForfaitsRoute: typeof ForfaitsRoute
   JournalRoute: typeof JournalRoute
   PaieRoute: typeof PaieRoute
   ParametresRoute: typeof ParametresRoute
   PointagesRoute: typeof PointagesRoute
   UtilisateursRoute: typeof UtilisateursRoute
+  WebhooksRoute: typeof WebhooksRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -270,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EquipeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/factures': {
+      id: '/factures'
+      path: '/factures'
+      fullPath: '/factures'
+      preLoaderRoute: typeof FacturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forfaits': {
       id: '/forfaits'
       path: '/forfaits'
@@ -312,6 +345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UtilisateursRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/webhooks': {
+      id: '/webhooks'
+      path: '/webhooks'
+      fullPath: '/webhooks'
+      preLoaderRoute: typeof WebhooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -324,12 +364,14 @@ const rootRouteChildren: RootRouteChildren = {
   EmployesRoute: EmployesRoute,
   EntreprisesRoute: EntreprisesRoute,
   EquipeRoute: EquipeRoute,
+  FacturesRoute: FacturesRoute,
   ForfaitsRoute: ForfaitsRoute,
   JournalRoute: JournalRoute,
   PaieRoute: PaieRoute,
   ParametresRoute: ParametresRoute,
   PointagesRoute: PointagesRoute,
   UtilisateursRoute: UtilisateursRoute,
+  WebhooksRoute: WebhooksRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

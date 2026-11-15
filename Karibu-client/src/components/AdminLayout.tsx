@@ -12,6 +12,7 @@ import {
   LogOut,
   MessageCircle,
   Package,
+  Receipt,
   Search,
   ScrollText,
   Settings,
@@ -19,6 +20,7 @@ import {
   Timer,
   UserCircle,
   Users,
+  Webhook,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, type UserRole } from "@/lib/auth";
@@ -60,6 +62,8 @@ const NAV = [
   },
   { to: "/pointages", icon: "timer", label: "Pointages", roles: ["tenant_admin"] },
   { to: "/paie", icon: "banknote", label: "Paie", roles: ["tenant_admin"] },
+  { to: "/factures", icon: "receipt", label: "Factures", roles: ["tenant_admin"] },
+  { to: "/webhooks", icon: "webhook", label: "Webhooks", roles: ["tenant_admin"] },
   {
     to: "/parametres",
     icon: "settings",
@@ -80,6 +84,8 @@ const NAV_ICONS: Record<(typeof NAV)[number]["icon"], LucideIcon> = {
   timer: Timer,
   banknote: Banknote,
   scroll_text: ScrollText,
+  receipt: Receipt,
+  webhook: Webhook,
   settings: Settings,
 };
 

@@ -13,47 +13,36 @@ const SETTINGS_FIELDS: {
   placeholder: string;
 }[] = [
   {
-    key: "company_name",
+    key: "name",
     label: "Nom de l'entreprise",
     type: "text",
     placeholder: "ex. Clinique Lagon Bleu",
   },
   {
-    key: "company_email",
-    label: "Email de contact",
-    type: "email",
-    placeholder: "contact@entreprise.fr",
+    key: "siret",
+    label: "SIRET",
+    type: "text",
+    placeholder: "14 chiffres",
   },
-  { key: "phone", label: "Téléphone", type: "tel", placeholder: "+262 639 00 00 00" },
   {
     key: "address",
     label: "Adresse",
     type: "text",
     placeholder: "12 rue des Bougainvilliers, 97600 Mamoudzou",
   },
-  {
-    key: "timezone",
-    label: "Fuseau horaire",
-    type: "text",
-    placeholder: "ex. UTC, Europe/Paris, Indian/Mayotte",
-  },
 ];
 
 type TenantForm = {
-  company_name: string;
-  company_email: string;
-  phone: string;
+  name: string;
+  siret: string;
   address: string;
-  timezone: string;
   min_duration_minutes: string;
 };
 
 const EMPTY_FORM: TenantForm = {
-  company_name: "",
-  company_email: "",
-  phone: "",
+  name: "",
+  siret: "",
   address: "",
-  timezone: "",
   min_duration_minutes: "",
 };
 
@@ -66,22 +55,21 @@ function getStringValue(value: unknown): string {
 function settingsToForm(settings: TenantSettings | null): TenantForm {
   if (!settings) return EMPTY_FORM;
   return {
-    company_name: getStringValue(settings["company_name"]) ?? "",
-    company_email: getStringValue(settings["company_email"]) ?? "",
-    phone: getStringValue(settings["phone"]) ?? "",
-    address: getStringValue(settings["address"]) ?? "",
-    timezone: getStringValue(settings["timezone"]) ?? "",
-    min_duration_minutes: getStringValue(settings["min_duration_minutes"]) ?? "",
+    name: getStringValue(settings["name"]),
+    siret: getStringValue(settings["siret"]),
+    address: getStringValue(settings["address"]),
+    min_duration_minutes: getStringValue(settings["min_duration_minutes"]),
   };
 }
 
+// Clés du contrat PATCH /tenant/settings — le tenant ne porte ni e-mail ni
+// téléphone (ce sont ceux du référent) et son fuseau est fixé à Mayotte côté
+// serveur ; on n'envoie donc que ce que l'API sait traiter.
 function formToSettings(form: TenantForm): Record<string, string> {
   return {
-    company_name: form.company_name,
-    company_email: form.company_email,
-    phone: form.phone,
+    name: form.name,
+    siret: form.siret,
     address: form.address,
-    timezone: form.timezone,
     // Valeur réelle attendue par l'API : absente quand vide, pour ne pas
     // envoyer une chaîne à une règle de validation entière.
     ...(form.min_duration_minutes.trim()
@@ -212,7 +200,7 @@ function Parametres() {
                         className="rounded-lg border border-outline-variant bg-surface-container-low px-sm py-sm text-body-md text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                         name={key}
                         placeholder={placeholder}
-                        required
+                        required={key !== "siret"}
                         type={type}
                         value={form[key]}
                         onChange={handleChange}

@@ -6,6 +6,7 @@ import '../core/models/user_role.dart';
 import '../core/providers/auth_provider.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/employee/arrivee_screen.dart';
+import '../features/employee/beneficiaire_signature_screen.dart';
 import '../features/employee/employee_screen.dart';
 import '../features/employee/employee_shell.dart';
 import '../features/employee/feuille_envoye_screen.dart';
@@ -99,6 +100,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/admin', builder: (ctx, state) => const AdminScreen()),
+      // Plein écran (au-dessus du shell admin) : capture de la signature de
+      // référence d'un bénéficiaire, par n'importe quel utilisateur authentifié.
+      GoRoute(
+        path: '/admin/beneficiaires/:id/signature',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (ctx, state) => BeneficiaireSignatureScreen(
+          beneficiaryId: state.pathParameters['id'] ?? '',
+        ),
+      ),
       GoRoute(
         path: '/superadmin',
         builder: (ctx, state) => const SuperAdminScreen(),

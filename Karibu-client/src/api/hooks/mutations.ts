@@ -18,6 +18,8 @@ import type {
   PayrollFileRequest,
   TenantCreateRequest,
   UserCreateRequest,
+  WebhookCreateRequest,
+  WebhookUpdateRequest,
 } from "../types";
 
 interface MutationState<T> {
@@ -450,4 +452,31 @@ export function useUpdatePayrollFile() {
 
 export function useDeletePayrollFile() {
   return useApiMutation((api) => (fileId: string) => api.payroll.deletePayrollFile(fileId));
+}
+
+// ============================================================================
+// Webhooks sortants (tenant_admin)
+// ============================================================================
+
+export function useCreateWebhook() {
+  return useApiMutation(
+    (api) => (request: WebhookCreateRequest) => api.webhooks.createWebhook(request),
+  );
+}
+
+export function useUpdateWebhook() {
+  return useApiMutation(
+    (api) => (webhookId: string, request: WebhookUpdateRequest) =>
+      api.webhooks.updateWebhook(webhookId, request),
+  );
+}
+
+export function useDeleteWebhook() {
+  return useApiMutation((api) => (webhookId: string) => api.webhooks.deleteWebhook(webhookId));
+}
+
+export function useRegenerateWebhookSecret() {
+  return useApiMutation(
+    (api) => (webhookId: string) => api.webhooks.regenerateWebhookSecret(webhookId),
+  );
 }
