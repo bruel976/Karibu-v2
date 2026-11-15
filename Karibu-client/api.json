@@ -1,0 +1,493 @@
+{
+  "name": "Karibu Dagoni API",
+  "version": "1.0",
+  "basePath": "/api",
+  "source": {
+    "routes": "api-laravel/routes/api.php",
+    "permissions": "docs/permissions-matrix-conception.json",
+    "configuration": "api-laravel/config/api.php"
+  },
+  "format": {
+    "success": {
+      "data": "<payload>"
+    },
+    "error": {
+      "error": {
+        "code": "ERROR_CODE",
+        "message": "Human-readable message",
+        "details": "Optional details"
+      }
+    }
+  },
+  "authentication": {
+    "type": "Bearer JWT",
+    "header": "Authorization: Bearer <access_token>",
+    "public": [
+      "GET /health",
+      "GET /plans/public",
+      "GET /admin/settings/public",
+      "POST /auth/login",
+      "POST /auth/refresh",
+      "POST /auth/otp/request",
+      "POST /auth/otp/verify",
+      "POST /auth/invitation/accept"
+    ],
+    "statusCodes": {
+      "unauthenticated": 401,
+      "forbidden": 403,
+      "validation": 422,
+      "notFound": 404,
+      "throttled": 429
+    }
+  },
+  "globalRequirements": {
+    "headers": {
+      "Accept": "application/json",
+      "Content-Type": "application/json for JSON bodies"
+    },
+    "rateLimitPerMinute": {
+      "anonymous": 60,
+      "authenticated": 120
+    },
+    "additionalAuthLimits": {
+      "POST /auth/login": 10,
+      "POST /auth/refresh": 30,
+      "POST /auth/otp/request": 5,
+      "POST /auth/otp/verify": 10,
+      "POST /auth/invitation/accept": 10,
+      "POST /auth/email": 5,
+      "POST /auth/email/confirm": 10,
+      "POST /admin/settings/test-email": 5
+    },
+    "tenantIsolation": "Tenant-scoped resources are restricted to the authenticated user's tenant. super_admin may cross tenant boundaries.",
+    "roles": ["super_admin", "tenant_admin", "employee"],
+    "permissions": "A route with several permissions requires at least one of them.",
+    "options": "An option middleware requires the tenant subscription to include that feature.",
+    "passwordReset": "A required password reset is enforced globally on API routes."
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "handler": "health",
+      "permission": "health.view"
+    },
+    {
+      "method": "GET",
+      "path": "/plans/public",
+      "handler": "PlanController@publicPlans",
+      "permission": "plans.public.view"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/settings/public",
+      "handler": "PlatformSettingsController@publicSettings",
+      "permission": "admin.settings.public.view"
+    },
+    {
+      "group": "auth",
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/auth/login",
+          "handler": "AuthController@login",
+          "public": true,
+          "throttle": "10/minute/IP",
+          "body": ["email", "password"]
+        },
+        {
+          "method": "POST",
+          "path": "/auth/refresh",
+          "handler": "AuthController@refresh",
+          "public": true,
+          "throttle": "30/minute/IP",
+          "body": ["refresh_token"]
+        },
+        {
+          "method": "POST",
+          "path": "/auth/otp/request",
+          "handler": "OtpController@request",
+          "public": true,
+          "throttle": "5/minute/IP",
+          "body": ["email or phone"]
+        },
+        {
+          "method": "POST",
+          "path": "/auth/otp/verify",
+          "handler": "OtpController@verify",
+          "public": true,
+          "throttle": "10/minute/IP",
+          "body": ["email or phone", "code"]
+        },
+        {
+          "method": "POST",
+          "path": "/auth/invitation/accept",
+          "handler": "InvitationAcceptanceController@accept",
+          "public": true,
+          "throttle": "10/minute/IP",
+          "body": ["invitation token", "user details", "password"]
+        },
+        {
+          "method": "GET",
+          "path": "/auth/me",
+          "handler": "AuthController@me",
+          "permission": "auth.account"
+        },
+        {
+          "method": "POST",
+          "path": "/auth/logout",
+          "handler": "AuthController@logout",
+          "permission": "auth.account"
+        },
+        {
+          "method": "POST",
+          "path": "/auth/change-password",
+          "handler": "AuthController@changePassword",
+          "permission": "auth.account",
+          "body": ["current_password", "password", "password_confirmation"]
+        },
+        {
+          "method": "PATCH",
+          "path": "/auth/profile",
+          "handler": "AuthController@profile",
+          "permission": "auth.account",
+          "body": "Profile fields"
+        },
+        {
+          "method": "POST",
+          "path": "/auth/email",
+          "handler": "EmailChangeController@request",
+          "permission": "auth.account",
+          "throttle": "5/minute/IP",
+          "body": ["email"]
+        },
+        {
+          "method": "POST",
+          "path": "/auth/email/confirm",
+          "handler": "EmailChangeController@confirm",
+          "permission": "auth.account",
+          "throttle": "10/minute/IP",
+          "body": ["code"]
+        },
+        {
+          "method": "DELETE",
+          "path": "/auth/email",
+          "handler": "EmailChangeController@cancel",
+          "permission": "auth.account"
+        },
+        {
+          "method": "GET",
+          "path": "/auth/permissions",
+          "handler": "PermissionController@mine",
+          "permission": "auth.account"
+        },
+        {
+          "method": "GET",
+          "path": "/auth/sessions",
+          "handler": "UserRefreshTokenController@index",
+          "permission": "auth.account"
+        },
+        {
+          "method": "DELETE",
+          "path": "/auth/sessions",
+          "handler": "UserRefreshTokenController@destroyAll",
+          "permission": "auth.account"
+        },
+        {
+          "method": "DELETE",
+          "path": "/auth/sessions/{token}",
+          "handler": "UserRefreshTokenController@destroy",
+          "permission": "auth.account",
+          "pathParams": ["token"]
+        }
+      ]
+    },
+    {
+      "group": "gdpr",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/gdpr/consent",
+          "handler": "UserGdprConsentController@show",
+          "permission": "gdpr.revoke-consent"
+        },
+        {
+          "method": "PUT",
+          "path": "/gdpr/consent",
+          "handler": "UserGdprConsentController@store",
+          "permission": "gdpr.revoke-consent",
+          "body": ["consent"]
+        },
+        {
+          "method": "DELETE",
+          "path": "/gdpr/consent",
+          "handler": "UserGdprConsentController@destroy",
+          "permission": "gdpr.revoke-consent"
+        }
+      ]
+    },
+    {
+      "group": "resource endpoints",
+      "note": "The following entries use [method, path, handler, permission] tuples.",
+      "endpoints": [
+        ["GET", "/plans", "PlanController@index", "plans.list"],
+        ["GET", "/plans/{plan}", "PlanController@show", "plans.list"],
+        ["POST", "/plans", "PlanController@store", "plans.manage"],
+        ["PATCH", "/plans/{plan}", "PlanController@update", "plans.manage"],
+        ["DELETE", "/plans/{plan}", "PlanController@destroy", "plans.manage"],
+        ["GET", "/plans/{plan}/options", "PlanOptionController@index", "plans.manage"],
+        ["POST", "/plans/{plan}/options", "PlanOptionController@store", "plans.manage"],
+        ["PUT", "/plans/{plan}/options", "PlanOptionController@sync", "plans.manage"],
+        [
+          "DELETE",
+          "/plans/{plan}/options/{optionSlug}",
+          "PlanOptionController@destroy",
+          "plans.manage"
+        ],
+        ["GET", "/pointages/mine", "PointageSessionController@mine", "pointages.view-own"],
+        ["POST", "/pointages/arrival", "PointageSessionController@arrival", "pointages.record"],
+        [
+          "POST",
+          "/pointages/departure",
+          "PointageSessionController@departureForActor",
+          "pointages.record"
+        ],
+        [
+          "POST",
+          "/pointages/{pointage}/departure",
+          "PointageSessionController@departure",
+          "pointages.record"
+        ],
+        ["GET", "/pointages", "PointageSessionController@index", "pointages.list"],
+        [
+          "GET",
+          "/pointages/{pointage}",
+          "PointageSessionController@show",
+          "pointages.list OR pointages.view-own"
+        ],
+        ["POST", "/pointages", "PointageSessionController@store", "pointages.list"],
+        ["PATCH", "/pointages/{pointage}", "PointageSessionController@update", "pointages.list"],
+        ["DELETE", "/pointages/{pointage}", "PointageSessionController@destroy", "pointages.list"],
+        ["GET", "/invoices", "InvoiceController@index", "invoices.list"],
+        ["GET", "/invoices/{invoice}", "InvoiceController@show", "invoices.list"],
+        ["GET", "/invoices/{invoice}/lines", "InvoiceLineController@index", "invoices.list"],
+        ["GET", "/invoices/{invoice}/lines/{line}", "InvoiceLineController@show", "invoices.list"],
+        ["POST", "/invoices/{invoice}/pay", "InvoiceController@pay", "invoices.pay"]
+      ]
+    },
+    {
+      "group": "admin",
+      "scope": "super_admin",
+      "operations": [
+        ["GET", "/admin/dashboard", "PlatformDashboardController@overview", "admin.dashboard"],
+        ["GET", "/admin/analytics/mrr", "PlatformDashboardController@mrr", "admin.dashboard"],
+        [
+          "GET",
+          "/admin/analytics/plan-distribution",
+          "PlatformDashboardController@planDistribution",
+          "admin.dashboard"
+        ],
+        ["GET", "/admin/tenants", "TenantController@index", "tenants.view"],
+        ["GET", "/admin/tenants/{tenant}", "TenantController@show", "tenants.view"],
+        ["POST", "/admin/tenants", "TenantController@store", "tenants.manage"],
+        ["PATCH", "/admin/tenants/{tenant}", "TenantController@update", "tenants.manage"],
+        ["DELETE", "/admin/tenants/{tenant}", "TenantController@destroy", "tenants.manage"],
+        [
+          "POST",
+          "/admin/tenants/{tenant}/impersonate",
+          "TenantController@impersonate",
+          "tenants.manage"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/admin/platform-options[/{platformOption}]",
+          "PlatformOptionController",
+          "platform-options.manage"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/admin/subscriptions[/{subscription}]",
+          "SubscriptionController",
+          "admin.subscriptions.manage"
+        ],
+        [
+          "GET|PATCH",
+          "/admin/subscriptions/tenant/{tenant}[/{action}]",
+          "SubscriptionController",
+          "admin.subscriptions.manage"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/admin/invoices[/{invoice}[/{line}]]",
+          "InvoiceController/InvoiceLineController",
+          "admin.invoices.list"
+        ],
+        ["GET", "/admin/audit[/{auditLog}]", "AuditLogController", "admin.audit.view"],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/admin/gdpr/requests[/{request}]",
+          "GdprRequestController",
+          "admin.gdpr.requests.list OR admin.gdpr.user-data"
+        ],
+        ["GET|PUT", "/admin/settings", "PlatformSettingsController", "admin.settings.manage"],
+        [
+          "POST",
+          "/admin/settings/test-email",
+          "PlatformSettingsController@testEmail",
+          "admin.settings.manage",
+          "5/minute/IP"
+        ],
+        ["GET", "/admin/roles[/{role}]", "RoleController", "admin.settings.manage"],
+        [
+          "GET",
+          "/admin/permissions[/{permission}]",
+          "PermissionController",
+          "admin.settings.manage"
+        ]
+      ]
+    },
+    {
+      "group": "tenant",
+      "scope": "authenticated user's tenant",
+      "operations": [
+        [
+          "GET|POST",
+          "/tenant/reports[/{job}/status|/{job}/download]",
+          "ReportController",
+          "reports.generate",
+          "pdf_export or advanced_reports"
+        ],
+        [
+          "GET|PATCH",
+          "/tenant/settings",
+          "TenantController",
+          "tenant.settings.view OR tenant.settings.update"
+        ],
+        ["GET", "/tenant/subscription", "SubscriptionController@index", "tenant.subscription.view"],
+        ["GET", "/tenant/dashboard", "TenantController@dashboard", "tenant.dashboard"],
+        [
+          "GET|PUT|DELETE",
+          "/tenant/logo",
+          "TenantController",
+          "tenant.logo.view OR tenant.logo.manage"
+        ],
+        ["GET|POST|DELETE", "/tenant/api-key", "TenantController", "tenant.api-key.manage"],
+        [
+          "GET|POST|PUT|DELETE",
+          "/tenant/options[/{optionSlug}]",
+          "TenantDisabledOptionController",
+          "tenant.options.manage"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/tenant/payroll-files[/{file}]",
+          "TenantPayrollFileController",
+          "tenant.settings.view OR tenant.settings.update"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/tenant/team[/{user}]",
+          "UserController",
+          "team.manage OR employees.*"
+        ],
+        [
+          "GET|POST|DELETE",
+          "/tenant/invitations[/{invitation}]",
+          "InvitationController",
+          "team.manage OR employees.create"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/tenant/beneficiaries[/{beneficiary}]",
+          "BeneficiaryController",
+          "beneficiaries.list OR beneficiaries.manage"
+        ],
+        [
+          "PUT",
+          "/tenant/beneficiaries/{beneficiary}/signature",
+          "BeneficiaryController@signature",
+          "beneficiaries.signature"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/tenant/payroll/items[/{item}]",
+          "PayrollItemController",
+          "payroll.items.manage"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/tenant/payroll/mappings[/{mapping}]",
+          "PayrollItemMappingController",
+          "payroll.mappings.manage"
+        ],
+        [
+          "GET|POST|PUT|DELETE",
+          "/tenant/payroll/periods[/{period}]",
+          "PayrollPeriodController",
+          "payroll.periods.manage"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/tenant/payroll/profiles[/{profile}]",
+          "ExportProfileController",
+          "payroll.profiles.manage"
+        ],
+        [
+          "GET",
+          "/tenant/payroll/profiles/templates",
+          "ExportProfileController@templates",
+          "payroll.profiles.manage"
+        ],
+        ["POST", "/tenant/payroll/exports", "PayrollExportController@store", "payroll.exports.run"],
+        [
+          "GET",
+          "/tenant/payroll/allocation",
+          "PayrollAllocationController@preview",
+          "payroll.allocation.view"
+        ],
+        [
+          "POST",
+          "/tenant/payroll/lines/generate",
+          "PayrollAllocationController@generate",
+          "payroll.lines.generate"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/tenant/payroll/lines[/{line}]",
+          "PayrollLineController",
+          "payroll.lines.list OR payroll.lines.generate"
+        ],
+        [
+          "GET|POST|PATCH|DELETE",
+          "/tenant/webhooks[/{webhook}]",
+          "WebhookSubscriptionController",
+          "tenant.webhooks.manage"
+        ],
+        [
+          "POST",
+          "/tenant/webhooks/{webhook}/secret",
+          "WebhookSubscriptionController@regenerateSecret",
+          "tenant.webhooks.manage"
+        ],
+        [
+          "GET",
+          "/tenant/webhooks/{webhook}/deliveries[/{delivery}]",
+          "WebhookDeliveryController",
+          "tenant.webhooks.manage"
+        ]
+      ]
+    }
+  ],
+  "specialRequirements": {
+    "base64Limits": {
+      "signature": 200000,
+      "photo": 2000000,
+      "logo": 500000
+    },
+    "webhooks": "Webhook URLs must pass SSRF validation; HTTP is disabled unless WEBHOOKS_ALLOW_HTTP=true.",
+    "reports": "Queued report generation requires php artisan queue:work in production.",
+    "scheduler": "Scheduled cleanup requires php artisan schedule:run.",
+    "apiKeys": "The clear API key is returned only during generation; only its hash is persisted.",
+    "money": "Amounts are integer euros on the wire."
+  }
+}

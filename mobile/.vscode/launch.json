@@ -1,0 +1,24 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Karibu web (dev)",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "chrome",
+      "args": [
+        "--web-port=8080",
+        "--dart-define=KARIBU_API_URL=http://localhost:8000/api"
+      ]
+    },
+    {
+      "name": "Karibu Android emulator (dev)",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "emulator-5554",
+      "args": [
+        "--dart-define=KARIBU_API_URL=http://10.0.2.2:8000/api"
+      ]
+    }
+  ]
+}
