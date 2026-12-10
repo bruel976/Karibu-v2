@@ -2,6 +2,9 @@ import { ApiClient } from "../utils/client";
 import {
   PlatformDashboard,
   PlatformSettings,
+  PlatformPublicSettings,
+  PlatformSettingsUpdateRequest,
+  TestEmailResult,
   Subscription,
   AuditLog,
   GdprRequest,
@@ -252,20 +255,21 @@ export class AdminService {
   }
 
   // Settings
-  async getPlatformSettings(): Promise<Record<string, unknown>> {
-    const response = await this.client.get<Record<string, unknown>>("/admin/settings");
+  async getPlatformSettings(): Promise<PlatformSettings> {
+    const response = await this.client.get<PlatformSettings>("/admin/settings");
     return response;
   }
 
-  async updatePlatformSettings(
-    settings: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
-    const response = await this.client.patch<Record<string, unknown>>("/admin/settings", settings);
+  // L'API n'expose que PUT sur cette route — un PATCH répond 405.
+  async updatePlatformSettings(settings: PlatformSettingsUpdateRequest): Promise<PlatformSettings> {
+    const response = await this.client.put<PlatformSettings>("/admin/settings", settings);
     return response;
   }
 
-  async testEmailSettings(): Promise<{ message: string }> {
-    const response = await this.client.post<{ message: string }>("/admin/settings/test-email");
+  async testEmailSettings(to: string): Promise<TestEmailResult> {
+    const response = await this.client.post<TestEmailResult>("/admin/settings/test-email", {
+      to,
+    });
     return response;
   }
 
@@ -369,8 +373,8 @@ export class AdminService {
   }
 
   // Public Platform Settings
-  async getPublicPlatformSettings(): Promise<PlatformSettings> {
-    const response = await this.client.get<PlatformSettings>("/admin/settings/public");
+  async getPublicPlatformSettings(): Promise<PlatformPublicSettings> {
+    const response = await this.client.get<PlatformPublicSettings>("/admin/settings/public");
     return response;
   }
 }

@@ -31,6 +31,6 @@ class EmailChangeAlert extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'emails.alerte-changement-email');
+        return new Content(markdown: 'emails.alerte-changement-email');
     }
 }

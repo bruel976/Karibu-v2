@@ -61,14 +61,14 @@ class AnomalyBacklogTest extends ApiTestCase
         $this->assertSame('anomaly', $pointage->status);
     }
 
-    public function test_le_chevauchement_est_leve_quand_les_horaires_cessent_de_se_croiser(): void
+    public function test_le_chevauchement_persiste_tant_que_les_horaires_se_croisent(): void
     {
         $tenant = $this->relaxedTenant();
         $employee = $this->employee($tenant);
         $admin = $this->tenantAdmin($tenant);
         $today = now()->setTimezone('Indian/Mayotte')->toDateString();
 
-        $spanning = $this->actingAs($admin)
+        $this->actingAs($admin)
             ->postJson('/api/pointages', [
                 'employee_id' => $employee->getKey(),
                 'date' => $today,
@@ -77,36 +77,26 @@ class AnomalyBacklogTest extends ApiTestCase
                 'departure_time' => now()->setTimezone('Indian/Mayotte')->addHours(2)->format('H:i:s'),
                 'departure_timestamp' => now()->addHours(2)->toDateTimeString(),
             ])
-            ->assertCreated()
-            ->json('data.id');
+            ->assertCreated();
 
         $id = $this->actingAs($employee)
             ->postJson('/api/pointages/arrival', [])
             ->assertCreated()
             ->json('data.id');
 
-        // La mission longue est raccourcie pour finir avant le début de l'autre,
-        // puis la mission pointée est à son tour corrigée : sa re-détection
-        // constate que le chevauchement n'existe plus et lève le constat.
+        // Les horaires ne se corrigent plus : une re-détection (déclenchée ici
+        // par une correction de géolocalisation) constate que le chevauchement
+        // existe toujours — le constat reste ouvert, sans doublon.
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$spanning}", [
-                'departure_time' => now()->setTimezone('Indian/Mayotte')->subHour()->format('H:i:s'),
-                'departure_timestamp' => now()->subHour()->toDateTimeString(),
-            ])
-            ->assertOk();
-
-        $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$id}", [
-                'arrival_time' => now()->setTimezone('Indian/Mayotte')->subMinutes(30)->format('H:i:s'),
-            ])
+            ->patchJson("/api/pointages/{$id}", ['arrival_gps_accuracy' => 12.5])
             ->assertOk();
 
         $pointage = PointageSession::query()->allTenants()->find($id);
-        $overlap = $pointage->anomalies()->where('type', AnomalyDetector::OVERLAPPING_MISSION)->first();
+        $overlaps = $pointage->anomalies()->where('type', AnomalyDetector::OVERLAPPING_MISSION);
 
-        $this->assertNotNull($overlap);
-        $this->assertSame('resolved', $overlap->status);
-        $this->assertSame('in_progress', $pointage->status);
+        $this->assertSame(1, $overlaps->count());
+        $this->assertSame('open', $overlaps->first()->status);
+        $this->assertSame('anomaly', $pointage->status);
     }
 
     public function test_des_coordonnees_hors_du_territoire_sont_signalees(): void
@@ -178,8 +168,10 @@ class AnomalyBacklogTest extends ApiTestCase
             ->assertCreated()
             ->json('data.id');
 
+        // Toute correction rejoue la détection, qui constate la période close —
+        // ici une correction de géolocalisation, les horaires étant figés.
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$id}", ['arrival_time' => '08:30:00'])
+            ->patchJson("/api/pointages/{$id}", ['arrival_gps_accuracy' => 12.5])
             ->assertOk();
 
         $pointage = PointageSession::query()->allTenants()->find($id);
@@ -191,7 +183,7 @@ class AnomalyBacklogTest extends ApiTestCase
 
         // Rejouable sans dupliquer : une seconde correction ne pose qu'un constat.
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$id}", ['arrival_time' => '08:45:00'])
+            ->patchJson("/api/pointages/{$id}", ['arrival_gps_accuracy' => 8])
             ->assertOk();
 
         $this->assertSame(
@@ -217,7 +209,7 @@ class AnomalyBacklogTest extends ApiTestCase
             ->json('data.id');
 
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$id}", ['arrival_time' => '08:30:00'])
+            ->patchJson("/api/pointages/{$id}", ['arrival_gps_accuracy' => 12.5])
             ->assertOk();
 
         $pointage = PointageSession::query()->allTenants()->find($id);

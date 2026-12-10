@@ -6,6 +6,7 @@
 
 import { initializeKaribuApi, getConfigForEnvironment } from "./config";
 import { KaribuApiManager } from "./index";
+import { userMessageForError } from "./utils/errors";
 
 /**
  * Initialize Karibu API on application startup
@@ -160,40 +161,53 @@ function getErrorMessage(error: unknown): string | undefined {
 export class ApiErrorHandler {
   static isAuthError(error: unknown): boolean {
     const code = getErrorCode(error);
-    return code === "HTTP_401" || code === "HTTP_403";
+    return (
+      code === "AUTHENTICATION_REQUIRED" ||
+      code === "FORBIDDEN" ||
+      code === "HTTP_401" ||
+      code === "HTTP_403"
+    );
   }
 
   static isValidationError(error: unknown): boolean {
-    return getErrorCode(error) === "HTTP_422";
+    const code = getErrorCode(error);
+    return code === "VALIDATION_FAILED" || code === "HTTP_422";
   }
 
   static isNotFoundError(error: unknown): boolean {
-    return getErrorCode(error) === "HTTP_404";
+    const code = getErrorCode(error);
+    return code === "RESOURCE_NOT_FOUND" || code === "HTTP_404";
   }
 
   static isServerError(error: unknown): boolean {
     const code = getErrorCode(error);
-    return code?.startsWith("HTTP_5") ?? false;
+    return code === "SERVER_ERROR" || (code?.startsWith("HTTP_5") ?? false);
   }
 
   static getUserMessage(error: unknown): string {
     if (this.isAuthError(error)) {
-      return "Your session has expired. Please log in again.";
+      return "Votre session a expiré. Reconnectez-vous.";
     }
 
     if (this.isValidationError(error)) {
-      return "The submitted data is invalid. Please check your input.";
+      // Le message porté par l'erreur est déjà le détail champ par champ
+      // recomposé par le client HTTP ; on ne retombe sur le générique que
+      // si le serveur n'a fourni aucun détail.
+      return userMessageForError(
+        error,
+        "Les données envoyées sont invalides. Vérifiez votre saisie.",
+      );
     }
 
     if (this.isNotFoundError(error)) {
-      return "The requested resource was not found.";
+      return "Cette ressource est introuvable.";
     }
 
     if (this.isServerError(error)) {
-      return "A server error occurred. Please try again later.";
+      return "Une erreur du serveur est survenue. Réessayez plus tard.";
     }
 
-    return getErrorMessage(error) || "An unexpected error occurred.";
+    return getErrorMessage(error) || "Une erreur inattendue est survenue.";
   }
 }
 

@@ -48,8 +48,10 @@ class AnomalyThresholdsTest extends ApiTestCase
             ->assertCreated()
             ->json('data.id');
 
+        // Déclencheur de re-détection : les horaires ne sont plus modifiables,
+        // une correction de géolocalisation rejoue la détection à leur place.
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$id}", ['arrival_time' => '08:05:00'])
+            ->patchJson("/api/pointages/{$id}", ['arrival_gps_accuracy' => 5])
             ->assertOk();
 
         $pointage = PointageSession::query()->allTenants()->find($id);
@@ -77,7 +79,7 @@ class AnomalyThresholdsTest extends ApiTestCase
             ->json('data.id');
 
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$id}", ['arrival_time' => '08:05:00'])
+            ->patchJson("/api/pointages/{$id}", ['arrival_gps_accuracy' => 5])
             ->assertOk();
 
         $pointage = PointageSession::query()->allTenants()->find($id);
@@ -112,7 +114,7 @@ class AnomalyThresholdsTest extends ApiTestCase
             ->json('data.id');
 
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$id}", ['arrival_time' => '10:05:00'])
+            ->patchJson("/api/pointages/{$id}", ['arrival_gps_accuracy' => 5])
             ->assertOk();
 
         $pointage = PointageSession::query()->allTenants()->find($id);
@@ -169,37 +171,6 @@ class AnomalyThresholdsTest extends ApiTestCase
 
         $pointage = PointageSession::query()->allTenants()->find($id);
 
-        $this->assertContains(
-            AnomalyDetector::LATE_ARRIVAL,
-            $pointage->anomalies()->pluck('type')->all(),
-        );
-    }
-
-    public function test_la_correction_officielle_de_l_arrivee_efface_le_capturé(): void
-    {
-        $tenant = $this->relaxedTenant();
-        $employee = $this->employee($tenant);
-        $admin = $this->tenantAdmin($tenant);
-        $today = now()->setTimezone('Indian/Mayotte')->toDateString();
-
-        $id = $this->actingAs($employee)
-            ->postJson('/api/pointages/arrival', [
-                'arrival_captured_time' => '07:45:00',
-                'arrival_captured_date' => $today,
-            ])
-            ->assertCreated()
-            ->json('data.id');
-
-        $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$id}", ['arrival_time' => '10:00:00'])
-            ->assertOk();
-
-        $pointage = PointageSession::query()->allTenants()->find($id);
-
-        // L'heure corrigée devient la référence : le capturé est oublié, et le
-        // retard officiel est constaté.
-        $this->assertNull($pointage->arrival_captured_time);
-        $this->assertNull($pointage->arrival_captured_date);
         $this->assertContains(
             AnomalyDetector::LATE_ARRIVAL,
             $pointage->anomalies()->pluck('type')->all(),

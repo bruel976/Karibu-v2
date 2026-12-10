@@ -308,12 +308,14 @@ class ApiClient {
         : null;
     final code = error?['code']?.toString();
     final message = error?['message']?.toString();
+    final details = error?['details'];
     return ApiError(
       res.statusCode,
       code != null && code.isNotEmpty ? code : 'UNKNOWN',
       message != null && message.isNotEmpty
           ? message
           : _fallbackMessage(res.statusCode),
+      details is Map<String, dynamic> && details.isNotEmpty ? details : null,
     );
   }
 
@@ -365,7 +367,13 @@ class ApiError implements Exception {
   final int status;
   final String code;
   final String message;
-  ApiError(this.status, this.code, this.message);
+
+  /// Détail par champ renvoyé avec `VALIDATION_FAILED` :
+  /// `{ "referent_phone": ["The referent phone has already been taken."] }`.
+  /// C'est là que se trouve l'information utile — [message] n'est que le
+  /// générique « Les données envoyées sont invalides. ».
+  final Map<String, dynamic>? details;
+  ApiError(this.status, this.code, this.message, [this.details]);
   @override
   String toString() => 'ApiError($status $code): $message';
 }

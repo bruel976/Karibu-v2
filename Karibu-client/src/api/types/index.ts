@@ -512,7 +512,78 @@ export interface PlatformDashboard {
   [key: string]: unknown;
 }
 
+// Réglages plateforme tels que rendus par GET /admin/settings : les secrets
+// sont masqués (« •••••••• ») quand ils sont renseignés, et `configured` dit
+// si le canal est utilisable.
+export interface PlatformSmtpSettings {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  password: string;
+  from: string;
+  configured: boolean;
+}
+
+export interface PlatformTwilioSettings {
+  sid: string;
+  auth_token: string;
+  from: string;
+  configured: boolean;
+}
+
+export interface PlatformContactSettings {
+  email: string;
+  phone: string;
+  location: string;
+}
+
+export type OtpMode = "stub" | "twilio" | "email";
+
 export interface PlatformSettings {
+  otp_mode: OtpMode;
+  smtp: PlatformSmtpSettings;
+  twilio: PlatformTwilioSettings;
+  contact: PlatformContactSettings;
+  [key: string]: unknown;
+}
+
+// GET /admin/settings/public : sous-ensemble lisible sans authentification.
+export interface PlatformPublicSettings {
+  otp_mode: OtpMode;
+  contact: PlatformContactSettings;
+  [key: string]: unknown;
+}
+
+// PUT /admin/settings : chaque champ est optionnel (patch). Un secret vidé
+// (null) est effacé ; un secret absent est conservé.
+export interface PlatformSettingsUpdateRequest {
+  otp_mode?: OtpMode;
+  smtp?: {
+    host?: string | null;
+    port?: number;
+    secure?: boolean;
+    user?: string | null;
+    password?: string | null;
+    from?: string | null;
+  };
+  twilio?: {
+    sid?: string | null;
+    auth_token?: string | null;
+    from?: string | null;
+  };
+  contact?: {
+    email?: string | null;
+    phone?: string | null;
+    location?: string | null;
+  };
+}
+
+export interface TestEmailResult {
+  success: boolean;
+  to: string;
+  message_id: string | null;
+  transport: string;
   [key: string]: unknown;
 }
 

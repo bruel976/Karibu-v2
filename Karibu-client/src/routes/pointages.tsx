@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Download, X } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
 import { useSafePointages } from "@/api/hooks/safe-hooks";
-import { useResolvePointageAnomaly, useUpdatePointage } from "@/api/hooks/mutations";
+import { useResolvePointageAnomaly } from "@/api/hooks/mutations";
+import { useKaribuApi } from "@/api/react-provider";
+import { userMessageForError } from "@/api/utils/errors";
 import type { Pointage as ApiPointage, PointageAnomaly as ApiPointageAnomaly } from "@/api/types";
 
 type Status = "termine" | "enCours" | "anomalie" | "nonCommence";
@@ -22,7 +24,8 @@ type UiPointage = {
         timestamp?: string | undefined;
         localisation?: { lat: number; lng: number; adresse?: string | undefined } | undefined;
         photo?: string | undefined;
-        signature?: string | undefined;
+        signatureEmploye?: string | undefined;
+        signatureBeneficiaire?: string | undefined;
       }
     | undefined;
   depart?:
@@ -31,7 +34,8 @@ type UiPointage = {
         timestamp?: string | undefined;
         localisation?: { lat: number; lng: number; adresse?: string | undefined } | undefined;
         photo?: string | undefined;
-        signature?: string | undefined;
+        signatureEmploye?: string | undefined;
+        signatureBeneficiaire?: string | undefined;
       }
     | undefined;
   duree?: string | undefined;
@@ -243,11 +247,12 @@ function toUiPointage(apiPointage: ApiPointage): UiPointage {
           timestamp: arrival,
           localisation: toLocation(raw["arrival_location"] ?? raw["arrival_localisation"]),
           photo: getStringField(raw, ["arrival_photo", "arrivalPhoto", "photo_arrivee"]),
-          signature: getStringField(raw, [
+          signatureEmploye: getStringField(raw, [
+            "arrival_employee_signature",
             "arrival_signature",
             "arrivalSignature",
-            "signature_arrivee",
           ]),
+          signatureBeneficiaire: getStringField(raw, ["arrival_beneficiary_signature"]),
         }
       : undefined,
     depart: departure
@@ -256,11 +261,12 @@ function toUiPointage(apiPointage: ApiPointage): UiPointage {
           timestamp: departure,
           localisation: toLocation(raw["departure_location"] ?? raw["departure_localisation"]),
           photo: getStringField(raw, ["departure_photo", "departurePhoto", "photo_depart"]),
-          signature: getStringField(raw, [
+          signatureEmploye: getStringField(raw, [
+            "departure_employee_signature",
             "departure_signature",
             "departureSignature",
-            "signature_depart",
           ]),
+          signatureBeneficiaire: getStringField(raw, ["departure_beneficiary_signature"]),
         }
       : undefined,
     duree,
@@ -555,13 +561,88 @@ function Pointages() {
             setSelected((current) => (current ? applyAnomalyUpdate(current, updated) : current));
             void refetch();
           }}
-          onCorrected={(updated) => {
-            setSelected((current) => (current ? toUiPointage(updated) : current));
-            void refetch();
-          }}
         />
       )}
     </AdminLayout>
+  );
+}
+
+// Les pièces sont stockées en data URI complète (« data:image/png;base64,… ») ;
+// le préfixe est ajouté par tolérance pour d'éventuelles anciennes valeurs brutes.
+function toImageSrc(value?: string | undefined): string | null {
+  if (!value) return null;
+  return value.startsWith("data:") ? value : `data:image/png;base64,${value}`;
+}
+
+function MediaImage({
+  label,
+  value,
+  kind,
+}: {
+  label: string;
+  value?: string | undefined;
+  kind: "photo" | "signature";
+}) {
+  const src = toImageSrc(value);
+
+  return (
+    <figure className="flex flex-col gap-xs">
+      <figcaption className="text-caption text-on-surface-variant">{label}</figcaption>
+      {src ? (
+        <img
+          alt={label}
+          className={
+            kind === "signature"
+              ? "h-24 w-full rounded-lg border border-outline-variant/30 bg-white object-contain p-xs"
+              : "h-40 w-full rounded-lg border border-outline-variant/30 object-cover"
+          }
+          src={src}
+        />
+      ) : (
+        <span className="rounded-lg bg-surface px-sm py-xs text-caption text-on-surface-variant">
+          Aucune
+        </span>
+      )}
+    </figure>
+  );
+}
+
+function MediaColumn({
+  label,
+  media,
+  emptyLabel = "Aucun élément.",
+}: {
+  label: string;
+  media:
+    | {
+        photo?: string | undefined;
+        signatureEmploye?: string | undefined;
+        signatureBeneficiaire?: string | undefined;
+      }
+    | undefined;
+  emptyLabel?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-sm rounded-xl bg-surface-container-low p-md">
+      <h4 className="font-label-md text-label-md text-on-surface">{label}</h4>
+      {media ? (
+        <>
+          <MediaImage kind="photo" label="Photo" value={media.photo} />
+          <MediaImage
+            kind="signature"
+            label="Signature de l'employé"
+            value={media.signatureEmploye}
+          />
+          <MediaImage
+            kind="signature"
+            label="Signature du bénéficiaire"
+            value={media.signatureBeneficiaire}
+          />
+        </>
+      ) : (
+        <span className="text-caption text-on-surface-variant">{emptyLabel}</span>
+      )}
+    </div>
   );
 }
 
@@ -569,27 +650,50 @@ function PointageDetail({
   pointage,
   onClose,
   onAnomalyResolved,
-  onCorrected,
 }: {
   pointage: UiPointage;
   onClose: () => void;
   onAnomalyResolved: (anomaly: ApiPointageAnomaly) => void;
-  onCorrected: (updated: ApiPointage) => void;
 }) {
   const location = pointage.arrivee?.localisation ?? pointage.depart?.localisation;
   const mapUrl = location ? createOpenStreetMapUrl(location.lat, location.lng) : null;
   const resolveMutation = useResolvePointageAnomaly();
-  const updateMutation = useUpdatePointage();
+  const karibuApi = useKaribuApi();
   const [resolution, setResolution] = useState<{
     anomalyId: string;
     action: "resolved" | "dismissed";
   } | null>(null);
   const [note, setNote] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [correction, setCorrection] = useState({
-    arrival: pointage.arrivee?.heure ?? "",
-    departure: pointage.depart?.heure ?? "",
-  });
+
+  // La liste ne porte que les colonnes légères : signatures et photos ne
+  // sont lisibles que sur la fiche complète, chargée à l'ouverture du panneau.
+  const [detail, setDetail] = useState<UiPointage | null>(null);
+  const [mediaStatus, setMediaStatus] = useState<"pending" | "success" | "error">("pending");
+  const [mediaError, setMediaError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setMediaStatus("pending");
+    setMediaError(null);
+
+    (async () => {
+      try {
+        const full = await karibuApi.pointages.getPointage(pointage.id);
+        if (cancelled) return;
+        setDetail(toUiPointage(full));
+        setMediaStatus("success");
+      } catch (error) {
+        if (cancelled) return;
+        setMediaError(userMessageForError(error));
+        setMediaStatus("error");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [karibuApi, pointage.id]);
 
   const openCount = (pointage.anomalies ?? []).filter(
     (anomaly) => (anomaly.status ?? "open") === "open",
@@ -614,32 +718,6 @@ function PointageDetail({
       onAnomalyResolved(updated);
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "L'enregistrement a échoué.");
-    }
-  };
-
-  // La correction d'horaires est laissée à la discrétion de l'administration ;
-  // le serveur rejoue la détection d'anomalies sur les nouvelles valeurs et
-  // lève/rejoue les constats automatiques en conséquence.
-  const submitCorrection = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFeedback(null);
-
-    const arrival = correction.arrival.trim();
-    const departure = correction.departure.trim();
-    if (!arrival) {
-      setFeedback("L'heure d'arrivée est obligatoire.");
-      return;
-    }
-
-    try {
-      const updated = await updateMutation.execute(pointage.id, {
-        arrival_time: arrival,
-        ...(departure ? { departure_time: departure } : { departure_time: null }),
-      });
-      setFeedback("Le pointage a été corrigé.");
-      onCorrected(updated as ApiPointage);
-    } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "La correction a échoué.");
     }
   };
 
@@ -720,46 +798,35 @@ function PointageDetail({
                   {pointage.duree ?? "-"}
                 </p>
               </div>
+              <p className="mt-xs text-caption text-on-surface-variant">
+                Horaires enregistrés automatiquement au moment du pointage : ils ne peuvent pas être
+                modifiés.
+              </p>
             </section>
             <section>
               <h3 className="font-headline-md text-headline-md text-on-surface">
-                Corriger les horaires
+                Signatures et photos
               </h3>
-              <form
-                className="mt-sm flex flex-wrap items-end gap-sm rounded-xl bg-surface-container-low p-md"
-                onSubmit={submitCorrection}
-              >
-                <label className="flex flex-col gap-xs">
-                  <span className="text-caption text-on-surface-variant">Arrivée</span>
-                  <input
-                    className="rounded-lg bg-surface-container-lowest px-sm py-xs text-on-surface"
-                    onChange={(event) =>
-                      setCorrection({ ...correction, arrival: event.target.value })
-                    }
-                    required
-                    type="time"
-                    value={correction.arrival}
+              {mediaStatus === "pending" && (
+                <p className="mt-sm rounded-xl bg-surface-container-low p-md text-body-md text-on-surface-variant">
+                  Chargement des pièces…
+                </p>
+              )}
+              {mediaStatus === "error" && (
+                <p className="mt-sm rounded-xl bg-error-container/30 p-md text-body-md text-on-error-container">
+                  Impossible de charger les pièces : {mediaError}
+                </p>
+              )}
+              {mediaStatus === "success" && (
+                <div className="mt-sm grid grid-cols-1 gap-sm md:grid-cols-2">
+                  <MediaColumn label="Arrivée" media={detail?.arrivee} />
+                  <MediaColumn
+                    emptyLabel="Départ non pointé."
+                    label="Départ"
+                    media={detail?.depart}
                   />
-                </label>
-                <label className="flex flex-col gap-xs">
-                  <span className="text-caption text-on-surface-variant">Départ</span>
-                  <input
-                    className="rounded-lg bg-surface-container-lowest px-sm py-xs text-on-surface"
-                    onChange={(event) =>
-                      setCorrection({ ...correction, departure: event.target.value })
-                    }
-                    type="time"
-                    value={correction.departure}
-                  />
-                </label>
-                <button
-                  className="rounded-full bg-primary px-md py-sm text-caption text-on-primary disabled:opacity-50"
-                  disabled={updateMutation.status === "pending"}
-                  type="submit"
-                >
-                  {updateMutation.status === "pending" ? "Enregistrement…" : "Appliquer"}
-                </button>
-              </form>
+                </div>
+              )}
             </section>
             {pointage.anomalies && pointage.anomalies.length > 0 && (
               <section>
@@ -835,48 +902,6 @@ function PointageDetail({
                 </div>
               </section>
             ) : null}
-            {(pointage.arrivee?.photo || pointage.depart?.photo) && (
-              <section>
-                <h3 className="font-headline-md text-headline-md text-on-surface">Photos</h3>
-                <div className="mt-sm grid grid-cols-2 gap-sm">
-                  {pointage.arrivee?.photo && (
-                    <img
-                      alt="Photo d'arrivée"
-                      className="max-h-64 rounded-lg object-cover"
-                      src={pointage.arrivee.photo}
-                    />
-                  )}
-                  {pointage.depart?.photo && (
-                    <img
-                      alt="Photo de départ"
-                      className="max-h-64 rounded-lg object-cover"
-                      src={pointage.depart.photo}
-                    />
-                  )}
-                </div>
-              </section>
-            )}
-            {(pointage.arrivee?.signature || pointage.depart?.signature) && (
-              <section>
-                <h3 className="font-headline-md text-headline-md text-on-surface">Signatures</h3>
-                <div className="mt-sm grid grid-cols-2 gap-sm">
-                  {pointage.arrivee?.signature && (
-                    <img
-                      alt="Signature d'arrivée"
-                      className="h-20 rounded-lg border border-outline-variant object-contain"
-                      src={pointage.arrivee.signature}
-                    />
-                  )}
-                  {pointage.depart?.signature && (
-                    <img
-                      alt="Signature de départ"
-                      className="h-20 rounded-lg border border-outline-variant object-contain"
-                      src={pointage.depart.signature}
-                    />
-                  )}
-                </div>
-              </section>
-            )}
           </div>
         </aside>
       </div>

@@ -31,6 +31,6 @@ class EmailChangeCode extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'emails.code-changement-email');
+        return new Content(markdown: 'emails.code-changement-email');
     }
 }

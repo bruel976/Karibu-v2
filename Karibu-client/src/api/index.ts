@@ -62,6 +62,7 @@ export function createKaribuApi(config: ApiManagerConfig): KaribuApiManager {
 // Re-export all types and services for convenience
 export * from "./types";
 export { ApiClient };
+export { ApiRequestError, composeValidationMessage, userMessageForError } from "./utils/errors";
 export {
   AuthService,
   GdprService,

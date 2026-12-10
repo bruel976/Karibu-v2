@@ -267,7 +267,9 @@ class PointageService extends ResourceService
 
     /**
      * Colonnes dont une modification par la correction d'administration doit
-     * rejouer la détection d'anomalies.
+     * rejouer la détection d'anomalies. Les horaires y figurent encore par
+     * sécurité, mais la validation les interdit en modification : seules la
+     * signature et la géolocalisation peuvent réellement déclencher le rejeu.
      *
      * @var list<string>
      */
@@ -282,9 +284,9 @@ class PointageService extends ResourceService
     ];
 
     /**
-     * Une correction d'horaires, de signature ou de géolocalisation rejoue la
-     * détection : les anomalies automatiques devenues inapplicables sont levées,
-     * celles qui persistent après avoir été résolues sont rouvertes. Les ajouts
+     * Une correction de signature ou de géolocalisation rejoue la détection :
+     * les anomalies automatiques devenues inapplicables sont levées, celles
+     * qui persistent après avoir été résolues sont rouvertes. Les ajouts
      * manuels et les justifications humaines ne sont jamais touchés.
      *
      * @param  array<string, mixed>  $previous
@@ -621,13 +623,6 @@ class PointageService extends ResourceService
     {
         // L'employé d'un pointage ne se réattribue pas après coup.
         unset($data['employee_id']);
-
-        // Une heure d'arrivée corrigée par l'administration devient la référence
-        // officielle : la prétention capturée sur le téléphone ne s'y oppose plus.
-        if (array_key_exists('arrival_time', $data)) {
-            $data['arrival_captured_time'] = null;
-            $data['arrival_captured_date'] = null;
-        }
 
         $this->requireTenantBeneficiary($data['beneficiary_id'] ?? null, (string) $model->tenant_id);
 

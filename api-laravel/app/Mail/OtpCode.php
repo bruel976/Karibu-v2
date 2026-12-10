@@ -11,9 +11,8 @@ use Illuminate\Queue\SerializesModels;
 /**
  * Code de connexion à usage unique.
  *
- * Message en texte brut volontairement : un code de connexion doit arriver,
- * pas impressionner. Le texte seul traverse les filtres anti-spam sans
- * difficulté et n'introduit pas de gabarit à maintenir.
+ * Gabarit Markdown : le HTML aux couleurs de la marque est généré avec une
+ * version texte brut automatique, qui préserve la délivrabilité du code.
  */
 class OtpCode extends Mailable
 {
@@ -32,6 +31,6 @@ class OtpCode extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'emails.code-otp');
+        return new Content(markdown: 'emails.code-otp');
     }
 }

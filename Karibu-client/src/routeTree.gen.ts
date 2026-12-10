@@ -22,6 +22,7 @@ import { Route as ForfaitsRouteImport } from './routes/forfaits'
 import { Route as JournalRouteImport } from './routes/journal'
 import { Route as PaieRouteImport } from './routes/paie'
 import { Route as ParametresRouteImport } from './routes/parametres'
+import { Route as PlateformeRouteImport } from './routes/plateforme'
 import { Route as PointagesRouteImport } from './routes/pointages'
 import { Route as UtilisateursRouteImport } from './routes/utilisateurs'
 import { Route as WebhooksRouteImport } from './routes/webhooks'
@@ -91,6 +92,11 @@ const ParametresRoute = ParametresRouteImport.update({
   path: '/parametres',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlateformeRoute = PlateformeRouteImport.update({
+  id: '/plateforme',
+  path: '/plateforme',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PointagesRoute = PointagesRouteImport.update({
   id: '/pointages',
   path: '/pointages',
@@ -121,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/journal': typeof JournalRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
+  '/plateforme': typeof PlateformeRoute
   '/pointages': typeof PointagesRoute
   '/utilisateurs': typeof UtilisateursRoute
   '/webhooks': typeof WebhooksRoute
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/journal': typeof JournalRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
+  '/plateforme': typeof PlateformeRoute
   '/pointages': typeof PointagesRoute
   '/utilisateurs': typeof UtilisateursRoute
   '/webhooks': typeof WebhooksRoute
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   '/journal': typeof JournalRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
+  '/plateforme': typeof PlateformeRoute
   '/pointages': typeof PointagesRoute
   '/utilisateurs': typeof UtilisateursRoute
   '/webhooks': typeof WebhooksRoute
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/paie'
     | '/parametres'
+    | '/plateforme'
     | '/pointages'
     | '/utilisateurs'
     | '/webhooks'
@@ -196,6 +206,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/paie'
     | '/parametres'
+    | '/plateforme'
     | '/pointages'
     | '/utilisateurs'
     | '/webhooks'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/paie'
     | '/parametres'
+    | '/plateforme'
     | '/pointages'
     | '/utilisateurs'
     | '/webhooks'
@@ -233,6 +245,7 @@ export interface RootRouteChildren {
   JournalRoute: typeof JournalRoute
   PaieRoute: typeof PaieRoute
   ParametresRoute: typeof ParametresRoute
+  PlateformeRoute: typeof PlateformeRoute
   PointagesRoute: typeof PointagesRoute
   UtilisateursRoute: typeof UtilisateursRoute
   WebhooksRoute: typeof WebhooksRoute
@@ -331,6 +344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ParametresRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plateforme': {
+      id: '/plateforme'
+      path: '/plateforme'
+      fullPath: '/plateforme'
+      preLoaderRoute: typeof PlateformeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pointages': {
       id: '/pointages'
       path: '/pointages'
@@ -369,6 +389,7 @@ const rootRouteChildren: RootRouteChildren = {
   JournalRoute: JournalRoute,
   PaieRoute: PaieRoute,
   ParametresRoute: ParametresRoute,
+  PlateformeRoute: PlateformeRoute,
   PointagesRoute: PointagesRoute,
   UtilisateursRoute: UtilisateursRoute,
   WebhooksRoute: WebhooksRoute,

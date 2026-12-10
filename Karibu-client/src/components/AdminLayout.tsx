@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  Mail,
   MessageCircle,
   Package,
   Receipt,
@@ -47,6 +48,7 @@ const NAV = [
     label: "Journal d'audit",
     roles: ["super_admin"],
   },
+  { to: "/plateforme", icon: "mail", label: "Serveur email", roles: ["super_admin"] },
   {
     to: "/equipe",
     icon: "admin_panel_settings",
@@ -87,6 +89,7 @@ const NAV_ICONS: Record<(typeof NAV)[number]["icon"], LucideIcon> = {
   receipt: Receipt,
   webhook: Webhook,
   settings: Settings,
+  mail: Mail,
 };
 
 const ROLE_LABELS: Record<UserRole, string> = {

@@ -9,7 +9,8 @@ use App\Models\User;
 
 /**
  * Traitement des anomalies : résolution, justification, recalcul du statut du
- * pointage, et re-détection rejouée par la correction d'administration.
+ * pointage, et re-détection rejouée par la correction d'administration
+ * (signature, géolocalisation — les horaires, eux, ne se corrigent plus).
  */
 class PointageAnomalyResolutionTest extends ApiTestCase
 {
@@ -194,7 +195,7 @@ class PointageAnomalyResolutionTest extends ApiTestCase
         $this->assertSame('completed', $pointage->refresh()->status);
     }
 
-    public function test_la_correction_leve_l_anomalie_devenue_inapplicable(): void
+    public function test_les_horaires_d_un_pointage_existant_ne_se_modifient_plus(): void
     {
         $tenant = $this->strictTenant([
             'signature_required' => false,
@@ -202,36 +203,30 @@ class PointageAnomalyResolutionTest extends ApiTestCase
         ]);
         $admin = $this->tenantAdmin($tenant);
         $pointage = $this->latePointage($tenant, $admin);
+        $arrival = $pointage->arrival_time;
 
-        // Une correction sur un champ de détection rejoue celle-ci : le retard
-        // est constaté, la mission bascule.
-        $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_time' => '10:30:00'])
-            ->assertOk();
+        // Les horaires sont capturés au moment du geste et font foi : toute
+        // tentative de correction, même par l'administration, est refusée.
+        $patches = [
+            ['arrival_time' => '08:00:00'],
+            ['departure_time' => '18:00:00'],
+            ['arrival_timestamp' => now()->setTime(8, 0)->toDateTimeString()],
+            ['departure_timestamp' => now()->setTime(18, 0)->toDateTimeString()],
+            ['date' => now()->subDay()->toDateString()],
+        ];
 
-        $pointage->refresh();
+        foreach ($patches as $patch) {
+            $this->actingAs($admin)
+                ->patchJson("/api/pointages/{$pointage->getKey()}", $patch)
+                ->assertUnprocessable()
+                ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+        }
 
-        $late = $pointage->anomalies()->where('type', 'late_arrival')->first();
-
-        $this->assertNotNull($late);
-        $this->assertSame('open', $late->status);
-        $this->assertSame('anomaly', $pointage->status);
-
-        // L'arrivée corrigée à l'heure lève l'anomalie, et la mission — dont
-        // le départ est pointé — redevient terminée.
-        $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_time' => '08:00:00'])
-            ->assertOk();
-
-        $pointage->refresh();
-        $late->refresh();
-
-        $this->assertSame('resolved', $late->status);
-        $this->assertSame('Levée par correction du pointage.', $late->resolution_note);
-        $this->assertSame('completed', $pointage->status);
+        // Le pointage n'a pas bougé.
+        $this->assertSame($arrival, $pointage->refresh()->arrival_time);
     }
 
-    public function test_une_justification_n_est_pas_rouverte_par_la_correction(): void
+    public function test_une_justification_n_est_pas_rouverte_par_la_re_detection(): void
     {
         $tenant = $this->strictTenant([
             'signature_required' => false,
@@ -240,8 +235,11 @@ class PointageAnomalyResolutionTest extends ApiTestCase
         $admin = $this->tenantAdmin($tenant);
         $pointage = $this->latePointage($tenant, $admin);
 
+        // Une correction sur un champ de détection rejoue celle-ci (les
+        // horaires étant figés, la géolocalisation sert de déclencheur) : le
+        // retard est constaté, la mission bascule.
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_time' => '10:30:00'])
+            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_gps_accuracy' => 12.5])
             ->assertOk();
 
         $late = $pointage->refresh()->anomalies()->where('type', 'late_arrival')->firstOrFail();
@@ -254,10 +252,10 @@ class PointageAnomalyResolutionTest extends ApiTestCase
             ])
             ->assertOk();
 
-        // Une correction ultérieure, toujours en retard : la justification
+        // Une re-détection ultérieure, toujours en retard : la justification
         // tient, la mission reste terminée.
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_time' => '09:30:00'])
+            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_gps_accuracy' => 8])
             ->assertOk();
 
         $late->refresh();
@@ -277,13 +275,13 @@ class PointageAnomalyResolutionTest extends ApiTestCase
         $pointage = $this->latePointage($tenant, $admin);
 
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_time' => '10:30:00'])
+            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_gps_accuracy' => 12.5])
             ->assertOk();
 
         $late = $pointage->refresh()->anomalies()->where('type', 'late_arrival')->firstOrFail();
 
         // Résolue alors que le retard persiste : la correction d'un autre champ
-        // rejoue la détection et la fait renaître.
+        // de détection rejoue la détection et la fait renaître.
         $this->actingAs($admin)
             ->postJson("/api/pointages/{$pointage->getKey()}/anomalies/{$late->getKey()}/resolve", [
                 'action' => 'resolved',
@@ -291,7 +289,7 @@ class PointageAnomalyResolutionTest extends ApiTestCase
             ->assertOk();
 
         $this->actingAs($admin)
-            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_time' => '11:00:00'])
+            ->patchJson("/api/pointages/{$pointage->getKey()}", ['arrival_gps_accuracy' => 8])
             ->assertOk();
 
         $late->refresh();

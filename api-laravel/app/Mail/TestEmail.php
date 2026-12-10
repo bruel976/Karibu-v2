@@ -26,6 +26,6 @@ class TestEmail extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'emails.test');
+        return new Content(markdown: 'emails.test');
     }
 }

@@ -1,4 +1,4 @@
-import { ApiResponse, ApiError } from "../types";
+import { ApiRequestError, composeValidationMessage } from "./errors";
 
 interface RequestConfig {
   headers?: Record<string, string> | undefined;
@@ -74,14 +74,25 @@ export class ApiClient {
       }
 
       const errorBody = this.extractErrorBody(data);
-      const errorMessage = errorBody?.message;
-      const error: ApiError = {
-        code: `HTTP_${response.status}`,
-        message: typeof errorMessage === "string" ? errorMessage : response.statusText,
-        details: errorBody?.details || data,
-      };
-
-      throw error;
+      // Code métier du serveur (VALIDATION_FAILED, RATE_LIMITED…) quand il
+      // existe ; le statut HTTP ne sert que de repli.
+      const code =
+        typeof errorBody?.code === "string" && errorBody.code !== ""
+          ? errorBody.code
+          : `HTTP_${response.status}`;
+      // Pour une erreur de validation, le message serveur est toujours le
+      // générique « Les données envoyées sont invalides. » : on le remplace
+      // par le détail champ par champ quand il est fourni.
+      const composed = composeValidationMessage(errorBody?.details);
+      const errorMessage = composed ?? errorBody?.message;
+      throw new ApiRequestError(
+        code,
+        typeof errorMessage === "string" && errorMessage !== ""
+          ? errorMessage
+          : response.statusText || "Une erreur est survenue. Veuillez réessayer.",
+        response.status,
+        errorBody?.details ?? data,
+      );
     }
 
     // Déballage de l'enveloppe de l'API : { data } pour une ressource,
@@ -103,7 +114,9 @@ export class ApiClient {
     return data as T;
   }
 
-  private extractErrorBody(data: unknown): { message?: string; details?: unknown } | null {
+  private extractErrorBody(
+    data: unknown,
+  ): { code?: string; message?: string; details?: unknown } | null {
     if (typeof data !== "object" || data === null) {
       return null;
     }
@@ -111,7 +124,7 @@ export class ApiClient {
     if (typeof error !== "object" || error === null) {
       return null;
     }
-    return error as { message?: string; details?: unknown };
+    return error as { code?: string; message?: string; details?: unknown };
   }
 
   async get<T = unknown>(path: string, config?: RequestConfig): Promise<T> {

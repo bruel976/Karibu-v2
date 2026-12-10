@@ -133,6 +133,71 @@ void main() {
     });
   });
 
+  group('VALIDATION_FAILED', () {
+    ApiError validationError(Map<String, dynamic> details) => ApiError(
+          422,
+          'VALIDATION_FAILED',
+          'Les données envoyées sont invalides.',
+          details,
+        );
+
+    test('le générique serveur est remplacé par le détail traduit', () {
+      final shown = userMessageForError(validationError({
+        'referent_phone': ['The referent phone has already been taken.'],
+      }));
+      expect(shown, 'Le téléphone du référent : cette valeur est déjà utilisée.');
+      expect(shown, isNot(contains('invalides')));
+      expect(shown, isNot(contains('taken')));
+    });
+
+    test('plusieurs champs sont énumérés, bornés à trois puis « … »', () {
+      final shown = userMessageForError(validationError({
+        'email': ['The email field is required.'],
+        'password': ['The password must be at least 12 characters.'],
+        'siret': ['The siret field format is invalid.'],
+        'name': ['The name field is required.'],
+      }));
+      expect(shown, contains('L’adresse email : ce champ est obligatoire.'));
+      expect(
+        shown,
+        contains('Le mot de passe : doit contenir au moins 12 caractères.'),
+      );
+      expect(shown, contains('Le numéro SIRET : n’a pas le bon format.'));
+      expect(shown, endsWith('…'));
+      expect(shown, isNot(contains('Le nom :')));
+    });
+
+    test('un champ hors catalogue est désouligné plutôt que masqué', () {
+      final shown = userMessageForError(validationError({
+        'payroll_number': ['The payroll number field is required.'],
+      }));
+      expect(shown, 'payroll number : ce champ est obligatoire.');
+    });
+
+    test('un message déjà français du serveur ressort tel quel', () {
+      final shown = userMessageForError(validationError({
+        'photo': ['La photo est obligatoire pour un pointage.'],
+      }));
+      expect(shown, 'La photo : La photo est obligatoire pour un pointage.');
+    });
+
+    test('sans détails exploitables → repli sur le catalogue', () {
+      expect(
+        userMessageForError(ApiError(422, 'VALIDATION_FAILED',
+            'Les données envoyées sont invalides.')),
+        apiErrorMessageForCode('VALIDATION_FAILED'),
+      );
+      expect(
+        userMessageForError(validationError({})),
+        apiErrorMessageForCode('VALIDATION_FAILED'),
+      );
+      expect(
+        userMessageForError(validationError({'email': <String>[]})),
+        apiErrorMessageForCode('VALIDATION_FAILED'),
+      );
+    });
+  });
+
   group('classement des erreurs OTP', () {
     test('exigent un nouvel envoi', () {
       expect(requiresNewOtpCode(ApiError(429, 'OTP_TOO_MANY_ATTEMPTS', '')), isTrue);

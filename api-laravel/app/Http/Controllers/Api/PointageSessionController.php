@@ -130,16 +130,17 @@ class PointageSessionController extends ResourceController
      */
     protected function rules(bool $creating, ?string $id = null): array
     {
-        $required = $creating ? 'required' : 'sometimes';
-
+        // Les horaires d'un pointage existant ne se corrigent pas : ils sont
+        // capturés au moment du geste (arrival/departure) et font foi. Seule
+        // la création manuelle par l'administration les renseigne à la main.
         return [
             'employee_id' => ['sometimes', 'uuid', 'exists:users,id'],
             'beneficiary_id' => ['nullable', 'uuid', 'exists:beneficiaries,id'],
             'employee_name' => ['sometimes', 'string', 'max:191'],
-            'date' => [$required, 'date'],
+            'date' => $creating ? ['required', 'date'] : ['prohibited'],
             'location' => ['nullable', 'string', 'max:255'],
-            'arrival_time' => [$required, 'date_format:H:i,H:i:s'],
-            'arrival_timestamp' => [$required, 'date'],
+            'arrival_time' => $creating ? ['required', 'date_format:H:i,H:i:s'] : ['prohibited'],
+            'arrival_timestamp' => $creating ? ['required', 'date'] : ['prohibited'],
             'arrival_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'arrival_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'arrival_address' => ['nullable', 'string', 'max:255'],
@@ -149,8 +150,10 @@ class PointageSessionController extends ResourceController
             'arrival_beneficiary_name' => ['nullable', 'string', 'max:191'],
             'arrival_photo' => ['nullable', 'string', $this->maxSize('photo')],
             'arrival_device_id' => ['nullable', 'string', 'max:191'],
-            'departure_time' => ['nullable', 'date_format:H:i,H:i:s'],
-            'departure_timestamp' => ['nullable', 'date', 'after_or_equal:arrival_timestamp'],
+            'departure_time' => $creating ? ['nullable', 'date_format:H:i,H:i:s'] : ['prohibited'],
+            'departure_timestamp' => $creating
+                ? ['nullable', 'date', 'after_or_equal:arrival_timestamp']
+                : ['prohibited'],
             'departure_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'departure_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'departure_address' => ['nullable', 'string', 'max:255'],
