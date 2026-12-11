@@ -139,7 +139,7 @@ String forfaitFallbackLabel(String id) {
       .join(' ');
 }
 
-/// Palette « Lagon Care » : couleurs de catégorie déterministes, volontairement
+/// Palette « Karibu Dagoni » : couleurs de catégorie déterministes, volontairement
 /// indépendantes du thème (elles identifient un forfait, pas un statut), comme
 /// les pastilles de répartition du Web. Utilisées en aplat 15 % + texte en
 /// couleur pleine par les écrans qui les affichent.

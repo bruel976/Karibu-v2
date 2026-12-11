@@ -687,7 +687,7 @@ class _SheetHandle extends StatelessWidget {
 }
 
 /// Pill de filtre glass (primary/20 % quand actif) ouvrant un PopupMenu stylé
-/// par le thème Lagon.
+/// par le thème Karibu.
 class _FilterPill extends StatelessWidget {
   final IconData icon;
   final String label;

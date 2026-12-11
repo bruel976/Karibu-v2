@@ -27,21 +27,21 @@ const MOCK_USERS: Array<AuthUser & { password: string }> = [
   {
     id: "mock-super-admin",
     name: "Super Administrateur",
-    email: "superadmin@lagoncare.fr",
+    email: "superadmin@karibu-dagoni.test",
     password: "SuperAdmin123!",
     role: "super_admin",
   },
   {
     id: "mock-tenant-admin",
     name: "Moussa Ahamada",
-    email: "tenantadmin@lagoncare.fr",
+    email: "tenantadmin@karibu-dagoni.test",
     password: "TenantAdmin123!",
     role: "tenant_admin",
-    company: "Clinique Lagon Bleu",
+    company: "Clinique de Mamoudzou",
   },
 ];
 
-const STORAGE_KEY = "lagon-care-auth-user";
+const STORAGE_KEY = "karibu-auth-user";
 const TOKEN_KEY = "access_token";
 const REFRESH_TOKEN_KEY = "refresh_token";
 
@@ -236,6 +236,6 @@ export function useAuth() {
 }
 
 export const MOCK_LOGIN_HINTS = [
-  { role: "Super admin", email: "superadmin@lagoncare.fr", password: "SuperAdmin123!" },
-  { role: "Tenant admin", email: "tenantadmin@lagoncare.fr", password: "TenantAdmin123!" },
+  { role: "Super admin", email: "superadmin@karibu-dagoni.test", password: "SuperAdmin123!" },
+  { role: "Tenant admin", email: "tenantadmin@karibu-dagoni.test", password: "TenantAdmin123!" },
 ] as const;

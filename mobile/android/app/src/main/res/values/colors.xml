@@ -2,7 +2,7 @@
 <resources>
     <!-- Fond de l'icône adaptative (flutter_launcher_icons, pubspec). -->
     <color name="ic_launcher_background">#FFFFFF</color>
-    <!-- Splashs natifs « Lagon Care » (anti-flash, cf. styles Web). -->
-    <color name="launch_lagon_light">#E2EDF9</color>
+    <!-- Splashs natifs « Karibu Dagoni » (anti-flash, cf. styles Web). -->
+    <color name="launch_karibu_light">#E2EDF9</color>
     <color name="launch_deep_water">#090D1A</color>
 </resources>

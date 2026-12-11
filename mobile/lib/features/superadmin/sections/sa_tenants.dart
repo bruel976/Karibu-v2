@@ -18,7 +18,7 @@ import 'sa_dashboard.dart' show tenantStatusLabel, tenantStatusTone;
 
 /// Liste des entreprises (super-admin) — compteur tonal, recherche glass,
 /// filtres pills, cartes tenants glass et feuilles détail/édition/création en
-/// langage Lagon Care. Section sans Scaffold rendue dans le shell superadmin.
+/// langage Karibu Dagoni. Section sans Scaffold rendue dans le shell superadmin.
 class SaTenants extends ConsumerStatefulWidget {
   const SaTenants({super.key});
 
@@ -1105,7 +1105,7 @@ class _MiniStat extends StatelessWidget {
 }
 
 /// Pill de filtre glass (primary/20 % quand actif) ouvrant un PopupMenu stylé
-/// par le thème Lagon.
+/// par le thème Karibu.
 class _FilterPill extends StatelessWidget {
   final IconData icon;
   final String label;

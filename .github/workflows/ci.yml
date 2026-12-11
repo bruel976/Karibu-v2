@@ -71,6 +71,9 @@ jobs:
       - name: Lint (ESLint)
         run: bun run lint
 
+      - name: Format (Prettier)
+        run: bun run format:check
+
       - name: Type-check (tsc --noEmit)
         run: bun run typecheck
 

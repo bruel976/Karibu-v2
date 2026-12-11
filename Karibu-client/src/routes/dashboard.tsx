@@ -72,7 +72,7 @@ const FALLBACK_RECENT_COMPANIES = [
     renewal: "12 oct. 2026",
   },
   {
-    name: "Clinique Lagon Bleu",
+    name: "Clinique de Mamoudzou",
     plan: "Business Standard",
     status: "Actif",
     renewal: "05 févr. 2027",

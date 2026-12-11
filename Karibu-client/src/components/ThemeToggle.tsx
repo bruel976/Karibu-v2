@@ -4,7 +4,7 @@ import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 /**
- * Light/dark selector for the Lagon Care design system. Icon visibility is
+ * Light/dark selector for the Karibu Dagoni design system. Icon visibility is
  * driven by CSS (data-theme variants), so the correct icon renders without
  * JS state and without hydration mismatch: sun in light mode, moon in dark.
  */

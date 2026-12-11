@@ -9,7 +9,7 @@
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
 /*
- * Lagon Care design system (Material 3 style tokens).
+ * Karibu Dagoni design system (Material 3 style tokens).
  * All colors, spacing, typography live here — never hardcode values in components.
  *
  * Dual-theme architecture:
@@ -25,7 +25,7 @@
  */
 
 @theme {
-  /* Colors — dark scheme (Lagon Care, deep water) */
+  /* Colors — dark scheme (Karibu Dagoni, deep water) */
   --color-primary: #9cc8ff;
   --color-primary-container: #1d4f80;
   --color-primary-fixed: #c3e0ff;
@@ -237,7 +237,11 @@
     rgba(255, 255, 255, 0.025) 48%,
     rgba(112, 164, 236, 0.06)
   );
-  --surface-wash-low: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015));
+  --surface-wash-low: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.07),
+    rgba(255, 255, 255, 0.015)
+  );
   --surface-wash-container: linear-gradient(
     135deg,
     rgba(109, 150, 214, 0.15),
@@ -263,12 +267,9 @@
 
   /* Floating modal panels (.fixed form) */
   --panel-bg:
-    linear-gradient(145deg, rgba(31, 45, 72, 0.98), rgba(13, 21, 39, 0.98)),
-    var(--color-surface);
+    linear-gradient(145deg, rgba(31, 45, 72, 0.98), rgba(13, 21, 39, 0.98)), var(--color-surface);
   --panel-border: rgba(195, 224, 255, 0.24);
-  --panel-shadow:
-    0 28px 80px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --panel-shadow: 0 28px 80px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --panel-label-fg: rgba(237, 242, 255, 0.9);
 
   /* Generic interactive hover edge (buttons & links) */
@@ -370,165 +371,160 @@
 /* Form controls, surfaces and modal styles — top-level utilities layer
    (must sort AFTER the base layer so element rules beat preflight defaults). */
 @layer utilities {
-.bg-surface,
-.bg-surface-container-lowest,
-.bg-surface-container-low,
-.bg-surface-container,
-.bg-surface-container-high {
-  border: 1px solid var(--glass-edge);
-  box-shadow:
-    var(--glass-inset-top),
-    var(--glass-inset-bottom),
-    var(--glass-shadow);
-  -webkit-backdrop-filter: blur(40px) saturate(140%);
-  backdrop-filter: blur(40px) saturate(140%);
-}
-
-.bg-surface.bg-surface,
-.bg-surface-container-lowest.bg-surface-container-lowest {
-  background: var(--surface-wash-base) !important;
-}
-
-.bg-surface-container-low.bg-surface-container-low {
-  background: var(--surface-wash-low) !important;
-}
-
-.bg-surface-container.bg-surface-container,
-.bg-surface-container-high.bg-surface-container-high {
-  background: var(--surface-wash-container) !important;
-}
-
-.rounded-xl.bg-surface-container-lowest,
-.rounded-2xl.bg-surface-container-lowest,
-.rounded-xl.bg-surface-container-low,
-.rounded-2xl.bg-surface-container-low {
-  -webkit-backdrop-filter: blur(40px) saturate(145%);
-  backdrop-filter: blur(40px) saturate(145%);
-  box-shadow: var(--glass-shadow-raised);
-}
-
-input,
-select,
-textarea {
-  border-color: var(--field-border);
-  background-color: var(--field-bg);
-  color: var(--color-on-surface);
-  box-shadow: var(--field-inset);
-}
-
-input:disabled,
-textarea:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* Autofill: browsers force their own light background; keep the typed
-   value readable by pinning the text color and the field background. */
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus,
-textarea:-webkit-autofill,
-textarea:-webkit-autofill:hover,
-textarea:-webkit-autofill:focus {
-  -webkit-text-fill-color: var(--color-on-surface);
-  caret-color: var(--color-on-surface);
-  box-shadow: inset 0 0 0 1000px var(--autofill-bg);
-  transition: background-color 9999s ease-out;
-}
-
-select {
-  cursor: pointer;
-}
-
-select:hover:not(:disabled):not(:focus) {
-  border-color: var(--field-hover-border);
-}
-
-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Keep native <option> lists on the app theme instead of the
-   browser-default popup. */
-select option {
-  background: var(--option-bg);
-  color: var(--color-on-surface);
-}
-
-select option:checked {
-  color: var(--option-checked-fg);
-}
-
-select option:disabled {
-  color: var(--option-disabled-fg);
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: var(--field-placeholder);
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--field-focus-border);
-  background-color: var(--field-focus-bg);
-  box-shadow:
-    var(--field-focus-ring),
-    var(--field-focus-inset);
-  outline: none;
-}
-
-.glass-select {
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-
-.fixed form {
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
-  border-radius: 1.5rem;
-  box-shadow: var(--panel-shadow);
-  -webkit-backdrop-filter: blur(24px) saturate(125%);
-  backdrop-filter: blur(24px) saturate(125%);
-}
-
-.fixed.inset-0 {
-  background-color: var(--color-overlay) !important;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-.fixed form input,
-.fixed form select,
-.fixed form textarea {
-  background-color: var(--field-bg-panel) !important;
-  border-color: var(--field-border-panel);
-}
-
-.fixed form label > span {
-  color: var(--panel-label-fg);
-}
-
-button,
-a,
-input,
-select,
-textarea {
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    transform 180ms ease;
-}
-
-button:hover,
-a:hover {
-  border-color: var(--interactive-hover-border);
-}
+  .bg-surface,
+  .bg-surface-container-lowest,
+  .bg-surface-container-low,
+  .bg-surface-container,
+  .bg-surface-container-high {
+    border: 1px solid var(--glass-edge);
+    box-shadow: var(--glass-inset-top), var(--glass-inset-bottom), var(--glass-shadow);
+    -webkit-backdrop-filter: blur(40px) saturate(140%);
+    backdrop-filter: blur(40px) saturate(140%);
   }
+
+  .bg-surface.bg-surface,
+  .bg-surface-container-lowest.bg-surface-container-lowest {
+    background: var(--surface-wash-base) !important;
+  }
+
+  .bg-surface-container-low.bg-surface-container-low {
+    background: var(--surface-wash-low) !important;
+  }
+
+  .bg-surface-container.bg-surface-container,
+  .bg-surface-container-high.bg-surface-container-high {
+    background: var(--surface-wash-container) !important;
+  }
+
+  .rounded-xl.bg-surface-container-lowest,
+  .rounded-2xl.bg-surface-container-lowest,
+  .rounded-xl.bg-surface-container-low,
+  .rounded-2xl.bg-surface-container-low {
+    -webkit-backdrop-filter: blur(40px) saturate(145%);
+    backdrop-filter: blur(40px) saturate(145%);
+    box-shadow: var(--glass-shadow-raised);
+  }
+
+  input,
+  select,
+  textarea {
+    border-color: var(--field-border);
+    background-color: var(--field-bg);
+    color: var(--color-on-surface);
+    box-shadow: var(--field-inset);
+  }
+
+  input:disabled,
+  textarea:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Autofill: browsers force their own light background; keep the typed
+   value readable by pinning the text color and the field background. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-on-surface);
+    caret-color: var(--color-on-surface);
+    box-shadow: inset 0 0 0 1000px var(--autofill-bg);
+    transition: background-color 9999s ease-out;
+  }
+
+  select {
+    cursor: pointer;
+  }
+
+  select:hover:not(:disabled):not(:focus) {
+    border-color: var(--field-hover-border);
+  }
+
+  select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Keep native <option> lists on the app theme instead of the
+   browser-default popup. */
+  select option {
+    background: var(--option-bg);
+    color: var(--color-on-surface);
+  }
+
+  select option:checked {
+    color: var(--option-checked-fg);
+  }
+
+  select option:disabled {
+    color: var(--option-disabled-fg);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--field-placeholder);
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--field-focus-border);
+    background-color: var(--field-focus-bg);
+    box-shadow: var(--field-focus-ring), var(--field-focus-inset);
+    outline: none;
+  }
+
+  .glass-select {
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
+
+  .fixed form {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 1.5rem;
+    box-shadow: var(--panel-shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(125%);
+    backdrop-filter: blur(24px) saturate(125%);
+  }
+
+  .fixed.inset-0 {
+    background-color: var(--color-overlay) !important;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .fixed form input,
+  .fixed form select,
+  .fixed form textarea {
+    background-color: var(--field-bg-panel) !important;
+    border-color: var(--field-border-panel);
+  }
+
+  .fixed form label > span {
+    color: var(--panel-label-fg);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      transform 180ms ease;
+  }
+
+  button:hover,
+  a:hover {
+    border-color: var(--interactive-hover-border);
+  }
+}
 
 /* Hero backdrop: aurora halos + base gradient, adapted per theme. */
 .hero-aurora {
@@ -583,11 +579,10 @@ a:hover {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-
 }
 
 /* ---------------------------------------------------------------------------
- * LIGHT THEME — "Lagon clair" (shallow lagoon).
+ * LIGHT THEME — "Karibu clair" (shallow lagoon).
  * Same roles, same components, same aquatic language: sunlit azure water,
  * milky frosted glass, ink-navy text. Every token overridden here is consumed
  * through var() by the exact same utilities as the dark theme, so components
@@ -729,9 +724,7 @@ a:hover {
      over the scrim while keeping form content perfectly readable */
   --panel-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(240, 247, 253, 0.72));
   --panel-border: rgba(32, 62, 100, 0.22);
-  --panel-shadow:
-    0 28px 80px rgba(23, 42, 71, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --panel-shadow: 0 28px 80px rgba(23, 42, 71, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   --panel-label-fg: #111c30;
 
   --interactive-hover-border: rgba(38, 70, 110, 0.22);

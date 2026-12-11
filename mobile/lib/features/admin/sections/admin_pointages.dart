@@ -239,7 +239,7 @@ class _ToolbarPill extends StatelessWidget {
   }
 }
 
-/// Badge de statut d'un pointage — mapping Lagon : complet → secondary,
+/// Badge de statut d'un pointage — mapping Karibu : complet → secondary,
 /// en cours → primary, anomalie → error, non commencé → neutre.
 StatusBadge _pointageBadge(PointageStatus status) => switch (status) {
       PointageStatus.termine => KaribuStatus.termine('Complet'),

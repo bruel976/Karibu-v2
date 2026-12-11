@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:karibu_dagoni/app/theme.dart';
 
-/// Non-régression du design system « Lagon Care » : le mobile doit porter
+/// Non-régression du design system « Karibu Dagoni » : le mobile doit porter
 /// exactement les mêmes tokens que la version Web (styles.css de
 /// Karibu-client). Toute dérive est une régression d'identité visuelle.
 void main() {
@@ -68,7 +68,7 @@ void main() {
     });
   });
 
-  group('Thème clair « lagon clair »', () {
+  group('Thème clair « thème clair »', () {
     final theme = buildKaribuLightTheme();
     final scheme = theme.colorScheme;
     final extras = theme.extension<KaribuExtras>()!;
@@ -90,7 +90,7 @@ void main() {
     });
   });
 
-  test('les deux thèmes exposent les tokens Lagon', () {
+  test('les deux thèmes exposent les tokens Karibu', () {
     expect(buildKaribuDarkTheme().extension<KaribuExtras>(), isNotNull);
     expect(buildKaribuLightTheme().extension<KaribuExtras>(), isNotNull);
     expect(KaribuRadius.xl, 12);

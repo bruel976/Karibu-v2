@@ -11,7 +11,7 @@ import {
 import { THEME_STORAGE_KEY as STORAGE_KEY } from "./theme-script";
 
 /**
- * Dual-theme management for the Lagon Care design system.
+ * Dual-theme management for the Karibu Dagoni design system.
  *
  * The active theme is the `data-theme` attribute on <html> ("dark" | "light").
  * An inline script in the root shell resolves and applies it before first

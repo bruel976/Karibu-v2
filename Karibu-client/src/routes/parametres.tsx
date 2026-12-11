@@ -16,7 +16,7 @@ const SETTINGS_FIELDS: {
     key: "name",
     label: "Nom de l'entreprise",
     type: "text",
-    placeholder: "ex. Clinique Lagon Bleu",
+    placeholder: "ex. Clinique de Mamoudzou",
   },
   {
     key: "siret",

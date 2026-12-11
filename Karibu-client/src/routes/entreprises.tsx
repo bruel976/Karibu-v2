@@ -779,7 +779,7 @@ function Entreprises() {
             <div className="grid grid-cols-1 gap-md md:grid-cols-2">
               {(
                 [
-                  ["nom", "Nom", "text", "ex. Clinique Lagon Bleu", true],
+                  ["nom", "Nom", "text", "ex. Clinique de Mamoudzou", true],
                   ["siret", "SIRET", "text", "14 chiffres", false],
                   [
                     "adresse",
@@ -826,7 +826,7 @@ function Entreprises() {
                   className="rounded-lg border border-outline-variant bg-surface-container-low px-sm py-sm text-body-md text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                   maxLength={50}
                   minLength={2}
-                  placeholder="ex. clinique-lagon-bleu"
+                  placeholder="ex. clinique-de-mamoudzou"
                   required={!editingCompany}
                   type="text"
                   value={form.code}

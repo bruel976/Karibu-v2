@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash « lagon clair » (mode jour) — évite le flash blanc avant le
+<!-- Splash « thème clair » (mode jour) — évite le flash blanc avant le
      premier frame Flutter, comme le script anti-flash du Web. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/launch_lagon_light" />
+    <item android:drawable="@color/launch_karibu_light" />
 </layer-list>

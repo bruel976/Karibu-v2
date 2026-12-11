@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Mode de thème de l'app, aligné sur le Web (dark par défaut, light
-/// « lagon clair », system suit l'OS). Persisté dans SharedPreferences sous
+/// « thème clair », system suit l'OS). Persisté dans SharedPreferences sous
 /// la clé `karibu.themeMode` — équivalent du localStorage `karibu-theme`.
 enum KaribuThemeMode { system, light, dark }
 

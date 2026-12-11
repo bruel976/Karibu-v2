@@ -6,7 +6,7 @@ import 'press_scale.dart';
 
 enum KaribuButtonVariant { primary, secondary, glass, destructive, ghost }
 
-/// Bouton du design system Lagon Care, calqué sur les boutons du Web :
+/// Bouton du design system Karibu Dagoni, calqué sur les boutons du Web :
 /// pill (radius plein), hauteur 48 minimum (tactile), texte label-md (14/20
 /// w500), icône 18, retour de pression par scale, état loading intégré.
 ///
