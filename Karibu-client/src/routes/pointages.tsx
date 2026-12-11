@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Download, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
 import { useSafeBeneficiaries, useSafePointages, useSafeTeamMembers } from "@/api/hooks/safe-hooks";
 import { useResolvePointageAnomaly } from "@/api/hooks/mutations";
@@ -63,6 +63,17 @@ const apiStatusToUi: Record<string, Status> = {
   anomaly: "anomalie",
   not_started: "nonCommence",
 };
+
+const uiStatusToApi: Record<Status, string> = {
+  termine: "completed",
+  enCours: "in_progress",
+  anomalie: "anomaly",
+  nonCommence: "not_started",
+};
+
+const PER_PAGE = 25;
+/** Le serveur plafonne `per_page` à 200 : borne des pages balayées pour le CSV. */
+const EXPORT_PER_PAGE = 200;
 
 const anomalyLabels: Record<string, string> = {
   late_arrival: "Retard à l'arrivée",
@@ -338,12 +349,6 @@ function applyAnomalyUpdate(pointage: UiPointage, updated: ApiPointageAnomaly): 
   return { ...pointage, anomalies, statut };
 }
 
-function matchesStringFilter(value: string | undefined, filter: string): boolean {
-  if (!filter) return true;
-  if (!value) return false;
-  return value === filter || value.toLowerCase().includes(filter.toLowerCase());
-}
-
 export const Route = createFileRoute("/pointages")({
   component: Pointages,
   head: () => ({
@@ -355,12 +360,37 @@ export const Route = createFileRoute("/pointages")({
 });
 
 function Pointages() {
-  const {
-    data,
-    status,
-    isUsingFallback,
-    execute: refetch,
-  } = useSafePointages({ page: 1, per_page: 50 });
+  const karibuApi = useKaribuApi();
+  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState({
+    dateDebut: "",
+    dateFin: "",
+    employeId: "",
+    beneficiaryId: "",
+    statut: "",
+  });
+  const [selected, setSelected] = useState<UiPointage | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+
+  // Filtres et pagination côté serveur : l'API répond
+  // employee_id/beneficiary_id/status/du/au et la méta de pagination,
+  // donc aucun historique n'est perdu derrière une première page.
+  const params = useMemo(() => {
+    const query: Record<string, unknown> = { page, per_page: PER_PAGE };
+    if (filters.dateDebut) query["du"] = filters.dateDebut;
+    if (filters.dateFin) query["au"] = filters.dateFin;
+    if (filters.employeId) query["employee_id"] = filters.employeId;
+    if (filters.beneficiaryId) query["beneficiary_id"] = filters.beneficiaryId;
+    if (filters.statut) query["status"] = uiStatusToApi[filters.statut as Status];
+    return query;
+  }, [page, filters]);
+
+  const { data, status, isUsingFallback, execute: refetch } = useSafePointages(params, false);
+  const paramsKey = JSON.stringify(params);
+  useEffect(() => {
+    void refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramsKey]);
   const { data: beneficiariesData } = useSafeBeneficiaries({ page: 1, per_page: 100 });
   const { data: teamData } = useSafeTeamMembers({ page: 1, per_page: 100 });
 
@@ -382,46 +412,62 @@ function Pointages() {
         })),
     [teamData],
   );
+  const beneficiaryNames = useMemo(
+    () => new Map(beneficiaries.map((item) => [item.id, item.name])),
+    [beneficiaries],
+  );
   const pointages = useMemo(() => {
     const names = new Map(beneficiaries.map((item) => [item.id, item.name]));
     return (data?.data ?? []).map((item) => toUiPointage(item, names));
   }, [data, beneficiaries]);
 
-  const [filters, setFilters] = useState({
-    dateDebut: "",
-    dateFin: "",
-    employeId: "",
-    beneficiaryId: "",
-    statut: "",
-  });
-  const [selected, setSelected] = useState<UiPointage | null>(null);
+  const pagination = data?.pagination;
+  const total = pagination?.total ?? 0;
+  const isLoading = status === "pending";
 
-  const filtered = useMemo(
-    () =>
-      pointages.filter((item) => {
-        const matchesStart = !filters.dateDebut || item.date >= filters.dateDebut;
-        const matchesEnd = !filters.dateFin || item.date <= filters.dateFin;
-        const matchesEmployee =
-          !filters.employeId ||
-          item.employeId === filters.employeId ||
-          matchesStringFilter(item.employeNom, filters.employeId);
-        const matchesBeneficiary =
-          !filters.beneficiaryId ||
-          item.beneficiaryId === filters.beneficiaryId ||
-          matchesStringFilter(item.beneficiaryNom, filters.beneficiaryId);
-        const matchesStatus = !filters.statut || item.statut === filters.statut;
-        return matchesStart && matchesEnd && matchesEmployee && matchesBeneficiary && matchesStatus;
-      }),
-    [filters, pointages],
-  );
+  // Tout changement de filtre repart de la première page : rester sur une
+  // page 3 qui n'existe plus sous le nouveau filtre afficherait un vide trompeur.
+  const updateFilters = (patch: Partial<typeof filters>) => {
+    setFilters((previous) => ({ ...previous, ...patch }));
+    setPage(1);
+  };
 
-  const reset = () =>
+  const reset = () => {
     setFilters({ dateDebut: "", dateFin: "", employeId: "", beneficiaryId: "", statut: "" });
+    setPage(1);
+  };
 
-  const exportCsv = () => {
+  // Le CSV couvre le jeu filtré complet, pas seulement la page affichée :
+  // on balaie les pages du serveur (200 lignes max chacune) avant d'écrire.
+  const exportCsv = async () => {
+    setIsExporting(true);
+    try {
+      const all: UiPointage[] = [];
+      let exportPage = 1;
+      let lastPage = pagination?.last_page ?? 1;
+      while (exportPage <= lastPage) {
+        const result = await karibuApi.pointages.listPointages({
+          ...params,
+          page: exportPage,
+          per_page: EXPORT_PER_PAGE,
+        });
+        all.push(...result.data.map((item) => toUiPointage(item, beneficiaryNames)));
+        lastPage = result.pagination.last_page;
+        exportPage += 1;
+      }
+      writeCsv(all);
+    } catch {
+      // Repli : exporter au moins la page affichée plutôt que rien.
+      writeCsv(pointages);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const writeCsv = (items: UiPointage[]) => {
     const rows = [
       ["Date", "Employé", "Bénéficiaire", "Arrivée", "Départ", "Durée", "Localisation", "Statut"],
-      ...filtered.map((item) => [
+      ...items.map((item) => [
         item.date,
         item.employeNom,
         item.beneficiaryNom ?? "",
@@ -454,14 +500,15 @@ function Pointages() {
                 Historique récent des pointages terrain.
               </p>
             </div>
-            {status !== "pending" && filtered.length > 0 && (
+            {status !== "pending" && total > 0 && (
               <button
-                className="flex items-center gap-xs rounded-full bg-primary px-lg py-sm text-on-primary"
-                onClick={exportCsv}
+                className="flex items-center gap-xs rounded-full bg-primary px-lg py-sm text-on-primary disabled:opacity-50"
+                disabled={isExporting}
+                onClick={() => void exportCsv()}
                 type="button"
               >
                 <Download className="size-5" />
-                Exporter CSV
+                {isExporting ? "Export en cours…" : "Exporter CSV"}
               </button>
             )}
           </header>
@@ -484,7 +531,7 @@ function Pointages() {
                   className="rounded-lg bg-surface-container-low px-sm py-sm"
                   type="date"
                   value={filters.dateDebut}
-                  onChange={(event) => setFilters({ ...filters, dateDebut: event.target.value })}
+                  onChange={(event) => updateFilters({ dateDebut: event.target.value })}
                 />
               </label>
               <label className="flex flex-col gap-xs">
@@ -493,7 +540,7 @@ function Pointages() {
                   className="rounded-lg bg-surface-container-low px-sm py-sm"
                   type="date"
                   value={filters.dateFin}
-                  onChange={(event) => setFilters({ ...filters, dateFin: event.target.value })}
+                  onChange={(event) => updateFilters({ dateFin: event.target.value })}
                 />
               </label>
               <label className="flex flex-col gap-xs">
@@ -501,7 +548,7 @@ function Pointages() {
                 <select
                   className="rounded-lg bg-surface-container-low px-sm py-sm"
                   value={filters.employeId}
-                  onChange={(event) => setFilters({ ...filters, employeId: event.target.value })}
+                  onChange={(event) => updateFilters({ employeId: event.target.value })}
                 >
                   <option value="">Tous</option>
                   {employees.map((employee) => (
@@ -516,9 +563,7 @@ function Pointages() {
                 <select
                   className="rounded-lg bg-surface-container-low px-sm py-sm"
                   value={filters.beneficiaryId}
-                  onChange={(event) =>
-                    setFilters({ ...filters, beneficiaryId: event.target.value })
-                  }
+                  onChange={(event) => updateFilters({ beneficiaryId: event.target.value })}
                 >
                   <option value="">Tous</option>
                   {beneficiaries.map((beneficiary) => (
@@ -533,7 +578,7 @@ function Pointages() {
                 <select
                   className="rounded-lg bg-surface-container-low px-sm py-sm"
                   value={filters.statut}
-                  onChange={(event) => setFilters({ ...filters, statut: event.target.value })}
+                  onChange={(event) => updateFilters({ statut: event.target.value })}
                 >
                   <option value="">Tous</option>
                   {Object.entries(statusLabels).map(([value, label]) => (
@@ -561,11 +606,11 @@ function Pointages() {
                 Historique des pointages
               </h2>
             </div>
-            {status === "pending" ? (
+            {isLoading ? (
               <div className="p-xl text-center text-body-md text-on-surface-variant">
                 Chargement des pointages…
               </div>
-            ) : filtered.length === 0 ? (
+            ) : pointages.length === 0 ? (
               <div className="p-xl text-center text-body-md text-on-surface-variant">
                 Aucun pointage.
               </div>
@@ -587,7 +632,7 @@ function Pointages() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((item) => (
+                    {pointages.map((item) => (
                       <tr
                         className="cursor-pointer border-t border-outline-variant/20 hover:bg-surface-container-low"
                         key={item.id}
@@ -618,6 +663,32 @@ function Pointages() {
                 </table>
               </div>
             )}
+            <div className="flex flex-col items-center justify-between gap-sm border-t border-outline-variant/20 px-md py-md md:flex-row">
+              <p className="font-caption text-caption text-on-surface-variant">
+                Page {pagination?.current_page ?? page} sur {pagination?.last_page ?? 1} · {total}{" "}
+                pointage{total > 1 ? "s" : ""}
+              </p>
+              <div className="flex items-center gap-xs">
+                <button
+                  className="flex items-center gap-xs rounded-full px-md py-sm font-label-md text-label-md text-on-surface hover:bg-surface-container-high disabled:pointer-events-none disabled:opacity-40"
+                  disabled={page <= 1 || isLoading}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  type="button"
+                >
+                  <ChevronLeft className="size-4" />
+                  Précédent
+                </button>
+                <button
+                  className="flex items-center gap-xs rounded-full px-md py-sm font-label-md text-label-md text-on-surface hover:bg-surface-container-high disabled:pointer-events-none disabled:opacity-40"
+                  disabled={!pagination || page >= pagination.last_page || isLoading}
+                  onClick={() => setPage((current) => current + 1)}
+                  type="button"
+                >
+                  Suivant
+                  <ChevronRight className="size-4" />
+                </button>
+              </div>
+            </div>
           </section>
         </div>
       </div>
