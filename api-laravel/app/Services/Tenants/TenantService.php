@@ -155,7 +155,17 @@ class TenantService extends ResourceService
      */
     public function settings(Context $context): Tenant
     {
-        return $this->currentTenant($context)->load('plan');
+        $tenant = $this->currentTenant($context)->load('plan');
+
+        // Les options du forfait voyagent avec les paramètres : l'écran de
+        // réglages doit savoir ce que le forfait autorise (géolocalisation,
+        // SMS…) sans pouvoir appeler l'endpoint de gestion des forfaits,
+        // réservé à la plateforme. Un tenant, une requête.
+        if ($tenant->plan !== null) {
+            $tenant->plan->setAttribute('options', $tenant->plan->optionSlugs());
+        }
+
+        return $tenant;
     }
 
     /**

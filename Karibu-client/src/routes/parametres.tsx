@@ -4,10 +4,11 @@ import { X } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
 import { useSafeTenantSettings } from "@/api/hooks/safe-hooks";
 import { useUpdateTenantSettings } from "@/api/hooks/mutations";
+import { userMessageForError } from "@/api/utils/errors";
 import type { TenantSettings } from "@/api/types";
 
 const SETTINGS_FIELDS: {
-  key: keyof TenantForm;
+  key: "name" | "siret" | "address";
   label: string;
   type: string;
   placeholder: string;
@@ -36,14 +37,32 @@ type TenantForm = {
   name: string;
   siret: string;
   address: string;
+  signature_required: boolean;
+  geolocation_required: boolean;
+  sms_notifications: boolean;
+  standard_start_time: string;
+  late_threshold_minutes: string;
   min_duration_minutes: string;
+  payroll_target_software: string;
+  payroll_management_mode: string;
+  payroll_night_start: string;
+  payroll_night_end: string;
 };
 
 const EMPTY_FORM: TenantForm = {
   name: "",
   siret: "",
   address: "",
+  signature_required: false,
+  geolocation_required: false,
+  sms_notifications: false,
+  standard_start_time: "",
+  late_threshold_minutes: "",
   min_duration_minutes: "",
+  payroll_target_software: "",
+  payroll_management_mode: "",
+  payroll_night_start: "",
+  payroll_night_end: "",
 };
 
 function getStringValue(value: unknown): string {
@@ -52,29 +71,76 @@ function getStringValue(value: unknown): string {
   return String(value);
 }
 
+function getBoolValue(value: unknown): boolean {
+  return value === true || value === 1 || value === "1";
+}
+
+/** L'API rend les heures en « HH:MM:SS » ; les champs time attendent « HH:MM ». */
+function getTimeValue(value: unknown): string {
+  return getStringValue(value).slice(0, 5);
+}
+
 function settingsToForm(settings: TenantSettings | null): TenantForm {
   if (!settings) return EMPTY_FORM;
   return {
     name: getStringValue(settings["name"]),
     siret: getStringValue(settings["siret"]),
     address: getStringValue(settings["address"]),
+    signature_required: getBoolValue(settings["signature_required"]),
+    geolocation_required: getBoolValue(settings["geolocation_required"]),
+    sms_notifications: getBoolValue(settings["sms_notifications"]),
+    standard_start_time: getTimeValue(settings["standard_start_time"]),
+    late_threshold_minutes: getStringValue(settings["late_threshold_minutes"]),
     min_duration_minutes: getStringValue(settings["min_duration_minutes"]),
+    payroll_target_software: getStringValue(settings["payroll_target_software"]),
+    payroll_management_mode: getStringValue(settings["payroll_management_mode"]),
+    payroll_night_start: getTimeValue(settings["payroll_night_start"]),
+    payroll_night_end: getTimeValue(settings["payroll_night_end"]),
   };
+}
+
+/**
+ * Options du forfait courant, telles que `GET /tenant/settings` les joint au
+ * plan. `null` quand l'API ne les expose pas (ancien format, mode démo) :
+ * dans ce cas on ne grise rien plutôt que de bloquer à tort.
+ */
+function planOptions(settings: TenantSettings | null): string[] | null {
+  const plan = settings?.["plan"];
+  if (typeof plan !== "object" || plan === null) return null;
+  const options = (plan as Record<string, unknown>)["options"];
+  if (!Array.isArray(options)) return null;
+  return options.filter((option): option is string => typeof option === "string");
 }
 
 // Clés du contrat PATCH /tenant/settings — le tenant ne porte ni e-mail ni
 // téléphone (ce sont ceux du référent) et son fuseau est fixé à Mayotte côté
-// serveur ; on n'envoie donc que ce que l'API sait traiter.
-function formToSettings(form: TenantForm): Record<string, string> {
+// serveur ; on n'envoie donc que ce que l'API sait traiter. Les champs liés à
+// une option absente du forfait sont omis : les griser ne doit pas valoir
+// « éteindre » à l'enregistrement.
+function formToSettings(form: TenantForm, options: string[] | null): Record<string, unknown> {
+  const hasOption = (slug: string) => options === null || options.includes(slug);
+  const asNumber = (value: string) => (value.trim() ? Number(value) : undefined);
+
   return {
     name: form.name,
     siret: form.siret,
     address: form.address,
-    // Valeur réelle attendue par l'API : absente quand vide, pour ne pas
-    // envoyer une chaîne à une règle de validation entière.
-    ...(form.min_duration_minutes.trim()
-      ? { min_duration_minutes: form.min_duration_minutes.trim() }
+    signature_required: form.signature_required,
+    ...(hasOption("geolocation") ? { geolocation_required: form.geolocation_required } : {}),
+    ...(hasOption("sms") ? { sms_notifications: form.sms_notifications } : {}),
+    ...(form.standard_start_time ? { standard_start_time: form.standard_start_time } : {}),
+    ...(asNumber(form.late_threshold_minutes) !== undefined
+      ? { late_threshold_minutes: asNumber(form.late_threshold_minutes) }
       : {}),
+    ...(asNumber(form.min_duration_minutes) !== undefined
+      ? { min_duration_minutes: asNumber(form.min_duration_minutes) }
+      : {}),
+    ...(form.payroll_target_software.trim()
+      ? { payroll_target_software: form.payroll_target_software.trim() }
+      : {}),
+    payroll_management_mode: form.payroll_management_mode.trim() || null,
+    ...(form.payroll_night_start ? { payroll_night_start: form.payroll_night_start } : {}),
+    ...(form.payroll_night_end ? { payroll_night_end: form.payroll_night_end } : {}),
   };
 }
 
@@ -101,6 +167,9 @@ export const Route = createFileRoute("/parametres")({
   }),
 });
 
+const inputClassName =
+  "rounded-lg border border-outline-variant bg-surface-container-low px-sm py-sm text-body-md text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50";
+
 function Parametres() {
   const { data, status, error, isUsingFallback } = useSafeTenantSettings();
   const {
@@ -116,9 +185,15 @@ function Parametres() {
     setForm(settingsToForm(data));
   }, [data]);
 
+  const options = planOptions(data);
+  const hasOption = (slug: string) => options === null || options.includes(slug);
+
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = event.target;
-    setForm((previous) => ({ ...previous, [name]: value }));
+    const { name, value, type, checked } = event.target;
+    setForm((previous) => ({
+      ...previous,
+      [name]: type === "checkbox" ? checked : value,
+    }));
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -126,18 +201,87 @@ function Parametres() {
     setNotice(null);
 
     try {
-      await updateSettings(formToSettings(form));
+      await updateSettings(formToSettings(form, options));
       setNotice({ type: "success", message: "Paramètres enregistrés avec succès." });
     } catch {
       setNotice({
         type: "error",
-        message: mutationError?.message || "Une erreur est survenue lors de l'enregistrement.",
+        // userMessageForError recompose les erreurs de validation champ par
+        // champ depuis `details` — le message générique de l'enveloppe ne dirait pas quoi corriger.
+        message: mutationError
+          ? userMessageForError(mutationError)
+          : "Une erreur est survenue lors de l'enregistrement.",
       });
     }
   };
 
   const isLoading = status === "pending";
   const isSaving = mutationStatus === "pending";
+
+  const requirement = (
+    key: "signature_required" | "geolocation_required" | "sms_notifications",
+    label: string,
+    hint: string,
+    optionSlug?: string,
+  ) => {
+    const included = optionSlug === undefined || hasOption(optionSlug);
+    return (
+      <div key={key}>
+        <label className="flex items-center gap-sm">
+          <input
+            checked={form[key]}
+            disabled={!included}
+            name={key}
+            onChange={handleChange}
+            type="checkbox"
+          />
+          <span className="font-label-md text-label-md text-on-surface">{label}</span>
+        </label>
+        <p className="mt-xs text-body-sm text-on-surface-variant">
+          {included
+            ? hint
+            : "Option absente de votre forfait : ce réglage est inactif. Contactez la plateforme pour l'activer."}
+        </p>
+      </div>
+    );
+  };
+
+  const numberField = (
+    key: "late_threshold_minutes" | "min_duration_minutes",
+    label: string,
+    hint: string,
+    max: number,
+  ) => (
+    <label className="flex flex-col gap-xs">
+      <span className="font-label-md text-label-md text-on-surface">{label}</span>
+      <input
+        className={inputClassName}
+        max={max}
+        min="0"
+        name={key}
+        onChange={handleChange}
+        type="number"
+        value={form[key]}
+      />
+      <span className="text-body-sm text-on-surface-variant">{hint}</span>
+    </label>
+  );
+
+  const timeField = (
+    key: "standard_start_time" | "payroll_night_start" | "payroll_night_end",
+    label: string,
+  ) => (
+    <label className="flex flex-col gap-xs">
+      <span className="font-label-md text-label-md text-on-surface">{label}</span>
+      <input
+        className={inputClassName}
+        name={key}
+        onChange={handleChange}
+        type="time"
+        value={form[key]}
+      />
+    </label>
+  );
 
   return (
     <AdminLayout allowedRoles={["tenant_admin"]}>
@@ -197,7 +341,7 @@ function Parametres() {
                     >
                       <span className="font-label-md text-label-md text-on-surface">{label}</span>
                       <input
-                        className="rounded-lg border border-outline-variant bg-surface-container-low px-sm py-sm text-body-md text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                        className={inputClassName}
                         name={key}
                         placeholder={placeholder}
                         required={key !== "siret"}
@@ -211,27 +355,99 @@ function Parametres() {
 
                 <div className="rounded-xl bg-surface-container-low p-md">
                   <h3 className="font-headline-md text-headline-md text-on-surface">
-                    Détection d'anomalies
+                    Exigences de pointage
                   </h3>
                   <p className="mt-xs text-body-md text-on-surface-variant">
-                    Une mission plus courte que ce seuil (en minutes) est signalée comme de durée
-                    anormale. 60 minutes par défaut ; abaissez-le si vos visites courtes
-                    (médication, surveillance) sont la norme.
+                    Ce qui est demandé à l'employé à l'arrivée comme au départ, et ce qui déclenche
+                    une anomalie.
                   </p>
-                  <label className="mt-md flex max-w-xs flex-col gap-xs">
-                    <span className="font-label-md text-label-md text-on-surface">
-                      Durée minimale d'une mission (minutes)
-                    </span>
-                    <input
-                      className="rounded-lg border border-outline-variant bg-surface px-sm py-sm text-body-md text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                      max="720"
-                      min="0"
-                      name="min_duration_minutes"
-                      type="number"
-                      value={form.min_duration_minutes}
-                      onChange={handleChange}
-                    />
-                  </label>
+                  <div className="mt-md flex flex-col gap-md">
+                    {requirement(
+                      "signature_required",
+                      "Signature exigée",
+                      "Employé et bénéficiaire signent sur l'écran de pointage.",
+                    )}
+                    {requirement(
+                      "geolocation_required",
+                      "Géolocalisation exigée",
+                      "La position est relevée à chaque pointage ; son absence ou une précision médiocre est signalée.",
+                      "geolocation",
+                    )}
+                    {requirement(
+                      "sms_notifications",
+                      "Notifications SMS",
+                      "Rappels et alertes envoyés par SMS aux employés concernés.",
+                      "sms",
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-surface-container-low p-md">
+                  <h3 className="font-headline-md text-headline-md text-on-surface">
+                    Horaires et retards
+                  </h3>
+                  <p className="mt-xs text-body-md text-on-surface-variant">
+                    L'heure de début standard sert de référence au compteur de retards des rapports
+                    mensuels.
+                  </p>
+                  <div className="mt-md grid grid-cols-1 gap-md md:grid-cols-2">
+                    {timeField("standard_start_time", "Heure de début standard")}
+                    {numberField(
+                      "late_threshold_minutes",
+                      "Tolérance de retard (minutes)",
+                      "Au-delà, l'arrivée est signalée comme tardive.",
+                      1440,
+                    )}
+                    {numberField(
+                      "min_duration_minutes",
+                      "Durée minimale d'une mission (minutes)",
+                      "60 minutes par défaut ; plus courte = anomalie de durée.",
+                      720,
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-surface-container-low p-md">
+                  <h3 className="font-headline-md text-headline-md text-on-surface">
+                    Paie par défaut
+                  </h3>
+                  <p className="mt-xs text-body-md text-on-surface-variant">
+                    Valeurs proposées par défaut aux exports et à la ventilation de la paie.
+                  </p>
+                  <div className="mt-md grid grid-cols-1 gap-md md:grid-cols-2">
+                    <label className="flex flex-col gap-xs">
+                      <span className="font-label-md text-label-md text-on-surface">
+                        Logiciel de paie cible
+                      </span>
+                      <input
+                        className={inputClassName}
+                        name="payroll_target_software"
+                        onChange={handleChange}
+                        placeholder="ex. generic"
+                        type="text"
+                        value={form.payroll_target_software}
+                      />
+                    </label>
+                    <label className="flex flex-col gap-xs">
+                      <span className="font-label-md text-label-md text-on-surface">
+                        Mode de gestion
+                      </span>
+                      <input
+                        className={inputClassName}
+                        name="payroll_management_mode"
+                        onChange={handleChange}
+                        placeholder="Optionnel"
+                        type="text"
+                        value={form.payroll_management_mode}
+                      />
+                    </label>
+                    {timeField("payroll_night_start", "Plage de nuit — début")}
+                    {timeField("payroll_night_end", "Plage de nuit — fin")}
+                  </div>
+                  <p className="mt-xs text-body-sm text-on-surface-variant">
+                    Les heures de nuit majorées sont calculées entre le début et la fin ci-dessus
+                    (21 h – 6 h par défaut).
+                  </p>
                 </div>
 
                 <div className="flex justify-end gap-sm border-t border-outline-variant/20 pt-lg">
