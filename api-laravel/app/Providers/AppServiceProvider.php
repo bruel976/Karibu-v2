@@ -6,6 +6,7 @@ use App\Contracts\SmsSender;
 use App\Models\Permission;
 use App\Models\User;
 use App\Services\Auth\TokenService;
+use App\Services\Platform\ProductionMailGuard;
 use App\Services\Sms\LogSmsSender;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -32,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->app->make(ProductionMailGuard::class)
+            ->assertConfigured($this->app->environment('production'));
+
         $this->registerJwtGuard();
         $this->registerAuthorization();
         $this->registerRateLimits();

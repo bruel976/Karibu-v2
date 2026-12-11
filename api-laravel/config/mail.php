@@ -110,9 +110,12 @@ return [
     |
     */
 
+    // Défaut Karibu (pas d'adresse d'exemple) : un déploiement qui oublie
+    // MAIL_FROM_ADDRESS envoie au moins depuis le bon domaine, et la garde de
+    // production refuse de démarrer avec un expéditeur factice.
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        'address' => env('MAIL_FROM_ADDRESS', 'no-reply@karibu-dagoni.yt'),
+        'name' => env('MAIL_FROM_NAME', 'Karibu Dagoni'),
     ],
 
 ];
