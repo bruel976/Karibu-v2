@@ -37,7 +37,7 @@ class KaribuFieldLabel extends StatelessWidget {
   }
 }
 
-/// Champ de saisie Lagon Care : fond field-bg translucide, bord field-border,
+/// Champ de saisie Karibu Dagoni : fond field-bg translucide, bord field-border,
 /// focus primary avec halo (ring) — reprenant la surcharge globale des inputs
 /// du Web. Le texte saisi et le placeholder restent lisibles en dark comme en
 /// light (contrastes vérifiés sur les deux rôles).

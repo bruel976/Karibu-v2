@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
-import { X } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
 import { useKaribuApi } from "@/api/react-provider";
 import { userMessageForError } from "@/api/utils/errors";
@@ -170,6 +170,21 @@ function Plateforme() {
               Compte d'envoi utilisé pour les codes de connexion et les emails de la plateforme.
             </p>
           </header>
+
+          {settings !== null && !settings.smtp.configured && (
+            <div
+              className="flex items-start gap-sm rounded-lg bg-error-container/40 px-md py-md text-body-md text-on-error-container"
+              role="alert"
+            >
+              <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+              <span>
+                <strong className="block">Aucun envoi e-mail réel n'est configuré.</strong>
+                Sans hôte SMTP ci-dessous (ni transport SMTP côté serveur), les codes de connexion
+                par e-mail n'atteignent personne — ils sont seulement écrits dans les journaux du
+                serveur. Renseignez le compte SMTP, enregistrez, puis lancez le test d'envoi.
+              </span>
+            </div>
+          )}
 
           {notice && (
             <div

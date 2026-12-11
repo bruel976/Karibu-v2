@@ -2,7 +2,7 @@
 
 > **Plateforme** : Karibu Dagoni — gestion de l'aide à domicile à Mayotte (pointages, bénéficiaires, forfaits, entreprises, employés, abonnements).
 > **Objectif du document** : référencer l'identité visuelle existante (web) pour guider la refonte du design de l'application mobile.
-> **Sources analysées** : `Karibu-client/src/styles.css` (design system « Lagon Care »), `__root.tsx`, composants UI (shadcn/Radix + Tailwind v4), assets `public/`.
+> **Sources analysées** : `Karibu-client/src/styles.css` (design system « Karibu Dagoni »), `__root.tsx`, composants UI (shadcn/Radix + Tailwind v4), assets `public/`.
 
 ---
 
@@ -15,7 +15,7 @@
 | Univers | Santé / services à la personne, dimension locale et humaine (Mayotte, lagon) |
 | Ton | Professionnel, rassurant, technologique mais chaleureux |
 
-**Métaphore directrice** : le **lagon** (design system nommé *Lagon Care*) — profondeur bleu nuit, transparences aquatiques, halos lumineux diffus.
+**Métaphore directrice** : le **lagon** (design system nommé *Karibu Dagoni*) — profondeur bleu nuit, transparences aquatiques, halos lumineux diffus.
 
 ---
 
@@ -32,9 +32,9 @@
 
 ---
 
-## 3. Palette de couleurs — « Lagon Care » (Material 3, thèmes sombre & clair)
+## 3. Palette de couleurs — « Karibu Dagoni » (Material 3, thèmes sombre & clair)
 
-Système de tokens Material 3 complet. **Thème sombre natif** (`color-scheme: dark`) et **thème clair « Lagon clair »** (attribut `data-theme="light"` sur `<html>`), commutables via un sélecteur Soleil/Lune (Lucide) — préférence persistée (`karibu-theme`), choix explicite prioritaire sur `prefers-color-scheme`, application avant premier rendu (script anti-flash).
+Système de tokens Material 3 complet. **Thème sombre natif** (`color-scheme: dark`) et **thème clair « Karibu clair »** (attribut `data-theme="light"` sur `<html>`), commutables via un sélecteur Soleil/Lune (Lucide) — préférence persistée (`karibu-theme`), choix explicite prioritaire sur `prefers-color-scheme`, application avant premier rendu (script anti-flash).
 
 ### Couleurs de rôle principales
 | Rôle | Hex | Usage |
@@ -64,7 +64,7 @@ Dégradé fixe 135° : `#080c17 → #10172a → #0b1121`, rehaussé de :
 - halo radial violet `rgba(121,67,174,.20)` en haut-droite,
 - deux orbes floutées (blur 100px, opacité 0.7) : bleu `rgba(54,129,214,.24)` et violet `rgba(146,76,198,.20)`.
 
-### Thème clair « Lagon clair » (mêmes rôles, interprétation claire)
+### Thème clair « Karibu clair » (mêmes rôles, interprétation claire)
 | Rôle | Hex |
 |---|---|
 | Primary / on-primary | `#2f638f` / `#ffffff` |
@@ -125,7 +125,7 @@ Interprétation : **lagon azur saturé** (dégradé body `#d2e4f8 → #e4eefb �
 
 ## 7. Recommandations pour la refonte mobile
 
-1. **Conserver le thème sombre lagunaire** comme identité par défaut ; le thème clair « Lagon clair » est désormais disponible côté web (voir § 3) et peut servir de référence pour une option claire mobile.
+1. **Conserver le thème sombre lagunaire** comme identité par défaut ; le thème clair « Karibu clair » est désormais disponible côté web (voir § 3) et peut servir de référence pour une option claire mobile.
 2. **Palette** : mapper les tokens M3 directement vers un thème Material 3 (Compose) ou vers `ThemeData` Flutter — la nomenclature est déjà conforme.
 3. **Verre dépoli** : privilégier un verre *léger* (blur 20–30 px) sur mobile pour la performance ; réserver le blur 40 px aux modales.
 4. **Signature** : réinterpréter la montre à gousset 3D en illustration/lottie d'onboarding et de connexion ; conserver les orbes bleu/violet comme fonds d'écrans d'accueil.

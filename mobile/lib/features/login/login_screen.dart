@@ -334,12 +334,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Positioned(
             top: -96,
             left: -72,
-            child: _LagonBlob(size: 280, color: scheme.primary, opacity: 0.20),
+            child: _KaribuBlob(size: 280, color: scheme.primary, opacity: 0.20),
           ),
           Positioned(
             bottom: -120,
             right: -88,
-            child: _LagonBlob(size: 320, color: scheme.tertiary, opacity: 0.15),
+            child: _KaribuBlob(size: 320, color: scheme.tertiary, opacity: 0.15),
           ),
           SafeArea(
             child: Stack(
@@ -782,12 +782,12 @@ class _ThemeToggle extends ConsumerWidget {
 }
 
 /// Halo décoratif radial (bord doux sans ImageFilter, donc peu coûteux).
-class _LagonBlob extends StatelessWidget {
+class _KaribuBlob extends StatelessWidget {
   final double size;
   final Color color;
   final double opacity;
 
-  const _LagonBlob({
+  const _KaribuBlob({
     required this.size,
     required this.color,
     required this.opacity,

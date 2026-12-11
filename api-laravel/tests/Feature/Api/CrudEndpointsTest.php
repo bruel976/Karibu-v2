@@ -316,12 +316,34 @@ class CrudEndpointsTest extends ApiTestCase
         $admin = $this->tenantAdmin($tenant);
 
         $this->actingAs($admin)->getJson('/api/tenant/settings')
-            ->assertOk()->assertJsonPath('data.id', $tenant->getKey());
+            ->assertOk()->assertJsonPath('data.id', $tenant->getKey())
+            // Les options du forfait voyagent avec : l'écran de réglages s'en
+            // sert pour griser les champs hors forfait (géolocalisation, SMS).
+            ->assertJsonPath('data.plan.options', ['advanced_reports', 'api_access', 'geolocation', 'pdf_export', 'sms']);
 
         $this->actingAs($admin)->patchJson('/api/tenant/settings', [
             'name' => 'Mlezi Maore Nord',
             'late_threshold_minutes' => 20,
         ])->assertOk()->assertJsonPath('data.late_threshold_minutes', 20);
+
+        // Le reste du contrat exposé par l'écran de réglages du tenant.
+        $this->actingAs($admin)->patchJson('/api/tenant/settings', [
+            'signature_required' => true,
+            'geolocation_required' => true,
+            'sms_notifications' => false,
+            'standard_start_time' => '08:00',
+            'min_duration_minutes' => 30,
+            'payroll_target_software' => 'generic',
+            'payroll_management_mode' => null,
+            'payroll_night_start' => '21:00',
+            'payroll_night_end' => '06:00',
+        ])->assertOk()
+            ->assertJsonPath('data.signature_required', true)
+            ->assertJsonPath('data.geolocation_required', true)
+            ->assertJsonPath('data.sms_notifications', false)
+            ->assertJsonPath('data.standard_start_time', '08:00:00')
+            ->assertJsonPath('data.min_duration_minutes', 30)
+            ->assertJsonPath('data.payroll_night_start', '21:00:00');
 
         // Les champs plateforme ne sont pas modifiables ici.
         $this->actingAs($admin)->patchJson('/api/tenant/settings', ['plan_id' => 'pro'])->assertOk();

@@ -17,12 +17,18 @@ const ACTION_GROUPS: { label: string; actions: { value: string; label: string }[
   {
     label: "Authentification",
     actions: [
+      { value: "auth.login", label: "Connexion" },
+      { value: "auth.login_otp", label: "Connexion par code" },
+      { value: "auth.login_invitation", label: "Connexion par invitation" },
       { value: "auth.login_failed", label: "Échec de connexion" },
       { value: "auth.logout", label: "Déconnexion" },
       { value: "auth.password_changed", label: "Mot de passe modifié" },
       { value: "auth.otp_failed", label: "Échec de code OTP" },
       { value: "auth.invitation_accepted", label: "Invitation acceptée" },
       { value: "auth.impersonate", label: "Impersonation d'un tenant" },
+      { value: "auth.email_change_requested", label: "Changement d'e-mail demandé" },
+      { value: "auth.email_change_failed", label: "Échec de changement d'e-mail" },
+      { value: "auth.email_change_cancelled", label: "Changement d'e-mail annulé" },
       { value: "auth.email_changed", label: "Adresse e-mail changée" },
     ],
   },
@@ -73,6 +79,8 @@ const ACTION_LABELS = new Map(
 const TARGET_LABELS = new Map(TARGET_TYPES.map((target) => [target.value, target.label]));
 
 function actionLabel(action: string): string {
+  // Les demandes de code portent leur canal en suffixe (email, sms…).
+  if (action.startsWith("auth.otp_requested")) return "Code de connexion demandé";
   return ACTION_LABELS.get(action) ?? action;
 }
 

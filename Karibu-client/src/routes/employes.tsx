@@ -386,7 +386,11 @@ function Employes() {
                               : "bg-surface-container-high text-on-surface-variant"
                           }`}
                         >
-                          {employee.status}
+                          {employee.status === "actif"
+                            ? "Actif"
+                            : employee.status === "inactif"
+                              ? "Inactif"
+                              : "Invitation en attente"}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-md py-md text-right">

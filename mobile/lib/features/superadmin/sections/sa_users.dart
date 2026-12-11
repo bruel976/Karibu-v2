@@ -21,7 +21,7 @@ import '../../../shared/widgets/status_badge.dart';
 
 /// Liste des comptes utilisateurs (super-admin) — compteur tonal, recherche
 /// glass, filtres pills rôle/statut, cartes utilisateurs et feuilles
-/// détail/formulaire en langage Lagon Care. Section sans Scaffold rendue dans
+/// détail/formulaire en langage Karibu Dagoni. Section sans Scaffold rendue dans
 /// le shell superadmin.
 class SaUsers extends ConsumerStatefulWidget {
   const SaUsers({super.key});
@@ -979,7 +979,7 @@ class _SheetHandle extends StatelessWidget {
 }
 
 /// Pill de filtre glass (primary/20 % quand actif) ouvrant un PopupMenu stylé
-/// par le thème Lagon.
+/// par le thème Karibu.
 class _FilterPill extends StatelessWidget {
   final IconData icon;
   final String label;

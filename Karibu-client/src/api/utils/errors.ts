@@ -60,6 +60,16 @@ const FIELD_LABELS: Record<string, string> = {
   role: "Le rôle",
   period: "La période",
   url: "L’adresse web",
+  signature_required: "La signature exigée",
+  geolocation_required: "La géolocalisation exigée",
+  sms_notifications: "Les notifications SMS",
+  standard_start_time: "L’heure de début standard",
+  late_threshold_minutes: "Le seuil de retard",
+  min_duration_minutes: "La durée minimale d’une mission",
+  payroll_target_software: "Le logiciel de paie cible",
+  payroll_management_mode: "Le mode de gestion de la paie",
+  payroll_night_start: "Le début de la plage de nuit (paie)",
+  payroll_night_end: "La fin de la plage de nuit (paie)",
 };
 
 const fieldLabel = (field: string): string => FIELD_LABELS[field] ?? field.replace(/[_.]/g, " ");

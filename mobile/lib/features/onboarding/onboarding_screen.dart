@@ -115,7 +115,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final controller = _sigCtrl;
     if (controller == null || controller.isEmpty) return null;
     // Le PNG signe des documents posés sur fond blanc : l'export utilise
-    // l'encre et la surface du thème Lagon clair, quel que soit le thème
+    // l'encre et la surface du thème Karibu clair, quel que soit le thème
     // affiché à l'écran (mêmes traits, couleurs lisibles partout).
     final export = SignatureController(
       penStrokeWidth: 2.5,

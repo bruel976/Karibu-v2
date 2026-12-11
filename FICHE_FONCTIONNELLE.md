@@ -39,7 +39,7 @@ Karibu Dagoni digitalise la chaîne complète de l'intervention à domicile pour
 | Couche | Technologie | Rôle |
 |---|---|---|
 | API | Laravel 13 / PHP 8.3, JWT + refresh tokens, MySQL | Toute la logique métier, multi-tenancy, permissions, options |
-| Web | React 19 + TanStack Start, Tailwind 4 (design system « Lagon Care ») | Espaces super admin et tenant admin |
+| Web | React 19 + TanStack Start, Tailwind 4 (design system « Karibu Dagoni ») | Espaces super admin et tenant admin |
 | Mobile | Flutter 3 (Riverpod, go_router, SQLite, flutter_map) | Espace employé (terrain), Android + Web |
 
 Fuseau horaire métier : **Indian/Mayotte (UTC+3)**, fixé côté serveur — volontairement indépendant du fuseau du téléphone de l'employé.
@@ -289,7 +289,7 @@ Toute action sensible (login, OTP, changement de mot de passe, impersonation, mo
 2. **Boutons factices identifiés** (notice locale sans appel API) : suspension d'abonnement en ligne, « Changer forfait »/« Renouveler » dans la fiche entreprise, désactivation d'employé, suppression dans l'équipe web.
 3. **App mobile** : embarque aussi les espaces admin tenant et super admin (y compris l'impersonation) ; pas de notifications push, pas de biométrie (l'icône empreinte du bouton « Pointer » est décorative), pas de demandes de congés/planning/paie consultable — fonctionnalités inexistantes dans le code.
 4. **Écrans orphelins** : capture de la signature de référence d'un bénéficiaire (`BeneficiaireSignatureScreen`) non routée ; le pad de signature de l'écran « Signer la feuille » retiré.
-5. **Données de démo** : seeding sans tenant de démonstration (rôles + catalogue + compte ops uniquement) ; quelques données « Lagon Care / lagoncare.fr » héritées d'un template, non harmonisées avec « Karibu Dagoni ».
+5. **Données de démo** : seeding par défaut sans tenant de démonstration (rôles + catalogue + compte ops uniquement) ; un `DemoSeeder` opt-in (− voir issue #1) peuple une vitrine réaliste. Les anciens noms du template (« Lagon Care », `lagoncare.fr`) ont été renommés « Karibu Dagoni » partout (comptes démo web inclus) ; seule la métaphore visuelle du lagon (Mayotte) subsiste comme description de la palette, sans nom de marque.
 6. **Nommage** : ancien rôle `tenant_manager` fusionné dans `tenant_admin` (traces en docblocks).
 7. **Détection d'anomalies (consolidée le 09/10/2026)** : huit constats paramétrables, traitement tracé (ouverte/résolue/justifiée) depuis le web et l'app mobile, re-détection rejouée à toute correction, statut du pointage recalculé, unicité garantie en base (index unique pointage × type), balayage par lots et rejouable. Vigilances résiduelles : les compteurs de retards des **rapports mensuels** restent calculés au niveau tenant (divergence possible avec les heures de début surchargées par employé) ; la levée d'un **chevauchement de missions** exige une correction de la mission qui porte le constat (la re-détection ne concilie que le pointage corrigé) ; le formulaire web des **paramètres** utilise encore des clés legacy pour le bloc identité (seul `min_duration_minutes` y est branché sur sa vraie clé API).
 

@@ -124,11 +124,12 @@ class AuthApi {
     await _client.clearSession();
   }
 
-  /// Finalise l'onboarding : profil (prénom, nom, signature), consentement
-  /// RGPD, et nouveau mot de passe le cas échéant. L'ancienne route
-  /// /auth/onboarding a été remplacée côté API par ces trois appels — l'ordre
-  /// compte : le changement de mot de passe révoque toutes les sessions, il
-  /// passe donc en dernier et fournit le nouveau couple de jetons.
+  /// Finalise l'onboarding : nouveau mot de passe, profil (prénom, nom,
+  /// signature), consentement RGPD. L'ordre est imposé par le serveur :
+  /// tant que `password_reset_required` est levé, l'API refuse tout sauf le
+  /// changement de mot de passe (EnsurePasswordReset) — le profil passe donc
+  /// après. Le changement révoque les anciennes sessions, mais il renvoie le
+  /// nouveau couple de jetons, stocké aussitôt pour les appels suivants.
   Future<void> completeOnboarding({
     String? nom,
     String? prenom,
@@ -136,6 +137,16 @@ class AuthApi {
     String? password,
     required bool rgpdConsent,
   }) async {
+    final newPassword = password?.trim() ?? '';
+    if (newPassword.isNotEmpty) {
+      final res = await _client.post('/auth/change-password', {
+        'nouveau_mot_de_passe': newPassword,
+      });
+      final tokens = (res['data'] as Map?)?['tokens'] as Map?;
+      if (tokens != null) {
+        await _client.storeTokens(tokens.cast<String, dynamic>());
+      }
+    }
     final profile = <String, dynamic>{
       if (prenom != null && prenom.isNotEmpty) 'first_name': prenom,
       if (nom != null && nom.isNotEmpty) 'last_name': nom,
@@ -147,16 +158,6 @@ class AuthApi {
     }
     if (rgpdConsent) {
       await _client.put('/gdpr/consent', {'accepted': true});
-    }
-    final newPassword = password?.trim() ?? '';
-    if (newPassword.isNotEmpty) {
-      final res = await _client.post('/auth/change-password', {
-        'nouveau_mot_de_passe': newPassword,
-      });
-      final tokens = (res['data'] as Map?)?['tokens'] as Map?;
-      if (tokens != null) {
-        await _client.storeTokens(tokens.cast<String, dynamic>());
-      }
     }
   }
 

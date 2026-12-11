@@ -22,7 +22,7 @@ import 'package:karibu_dagoni/shared/widgets/karibu_scaffold.dart';
 import 'package:karibu_dagoni/shared/widgets/states.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Audit visuel du design system « Lagon Care » : génère des captures PNG
+/// Audit visuel du design system « Karibu Dagoni » : génère des captures PNG
 /// (dark + light) pour revue manuelle — lancer avec `flutter test
 /// test/visual_audit_test.dart --update-goldens` puis lire les PNG dans
 /// test/goldens/.

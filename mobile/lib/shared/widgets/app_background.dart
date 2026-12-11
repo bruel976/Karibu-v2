@@ -26,7 +26,7 @@ class AppBackground extends StatelessWidget {
         ),
       ),
       child: CustomPaint(
-        painter: _LagonBackgroundPainter(isDark: isDark, gridLine: context.karibu.gridLine),
+        painter: _KaribuBackgroundPainter(isDark: isDark, gridLine: context.karibu.gridLine),
         size: Size.infinite,
         child: child,
       ),
@@ -34,11 +34,11 @@ class AppBackground extends StatelessWidget {
   }
 }
 
-class _LagonBackgroundPainter extends CustomPainter {
+class _KaribuBackgroundPainter extends CustomPainter {
   final bool isDark;
   final Color gridLine;
 
-  _LagonBackgroundPainter({required this.isDark, required this.gridLine});
+  _KaribuBackgroundPainter({required this.isDark, required this.gridLine});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -78,6 +78,6 @@ class _LagonBackgroundPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LagonBackgroundPainter oldDelegate) =>
+  bool shouldRepaint(_KaribuBackgroundPainter oldDelegate) =>
       oldDelegate.isDark != isDark || oldDelegate.gridLine != gridLine;
 }

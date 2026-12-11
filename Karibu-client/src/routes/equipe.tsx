@@ -253,10 +253,10 @@ function Equipe() {
                       <td className="px-md py-md text-on-surface-variant">
                         {member.email || "Non renseigné"}
                       </td>
-                      <td className="px-md py-md text-on-surface-variant">{member.role}</td>
+                      <td className="px-md py-md text-on-surface-variant">Administrateur</td>
                       <td className="px-md py-md">
                         <span className="rounded-full bg-secondary-fixed/40 px-sm py-xs text-caption">
-                          {member.status}
+                          {member.status === "actif" ? "Actif" : "Inactif"}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-md py-md text-right">

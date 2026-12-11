@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/widgets/account_profile_section.dart';
 
 /// Profil super-admin : délègue tout à [AccountProfileSection] (déjà migré au
-/// design system Lagon Care). Section sans Scaffold rendue dans le shell
+/// design system Karibu Dagoni). Section sans Scaffold rendue dans le shell
 /// superadmin (IndexedStack) : widget scrollable, padding horizontal 16.
 class SaProfile extends StatelessWidget {
   const SaProfile({super.key});

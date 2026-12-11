@@ -9,9 +9,10 @@ import '../services/session_manager.dart';
 
 /// API client for the Karibu backend.
 ///
-/// Base URL resolves from compile-time `--dart-define=KARIBU_API_URL=...`,
-/// then `karibu.apiUrl` in SharedPreferences, then falls back to
-/// `http://10.0.2.2:4000` (Android emulator localhost).
+/// Base URL resolves from `karibu.apiUrl` in SharedPreferences (override set
+/// from the profile screen), then compile-time `--dart-define=KARIBU_API_URL=...`,
+/// then falls back to `http://10.0.2.2:8000/api` (Android emulator →
+/// `php artisan serve` on the host).
 class ApiClient {
   ApiClient._({required this.baseUrl, required this.prefs});
 
@@ -24,7 +25,7 @@ class ApiClient {
 
   static const String _envBaseUrl = String.fromEnvironment(
     'KARIBU_API_URL',
-    defaultValue: 'http://10.0.2.2:4000',
+    defaultValue: 'http://10.0.2.2:8000/api',
   );
 
   /// Délais d'attente. Sans eux, un réseau **dégradé mais pas coupé** — le cas
@@ -54,8 +55,12 @@ class ApiClient {
     return ApiClient._(baseUrl: url, prefs: prefs);
   }
 
+  /// Clé du réglage de profil qui force l'URL de l'API (prioritaire sur
+  /// `--dart-define`). Voir l'écran de profil (« Serveur »).
+  static const String apiUrlPreferenceKey = 'karibu.apiUrl';
+
   static String resolveBaseUrl(SharedPreferences prefs) {
-    final configured = prefs.getString('karibu.apiUrl')?.trim();
+    final configured = prefs.getString(apiUrlPreferenceKey)?.trim();
     if (configured != null && configured.isNotEmpty) {
       return _normalizeBaseUrl(configured);
     }
@@ -72,7 +77,7 @@ class ApiClient {
       final base = Uri.base;
       final scheme = base.scheme.isNotEmpty ? base.scheme : 'http';
       final host = base.host.isNotEmpty ? base.host : 'localhost';
-      return '$scheme://$host:4000';
+      return '$scheme://$host:8000/api';
     }
     return trimmed;
   }

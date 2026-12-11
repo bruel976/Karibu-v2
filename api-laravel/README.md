@@ -1,58 +1,103 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Karibu Dagoni — API Laravel
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API de la plateforme Karibu Dagoni (gestion de l'aide à domicile à Mayotte :
+pointages géolocalisés et signés, bénéficiaires, paie, facturation, abonnements).
 
-## About Laravel
+- Client web : `../Karibu-client/` (React + TanStack Start)
+- Application mobile : `../mobile/` (Flutter)
+- Spécifications : `../FICHE_FONCTIONNELLE.md`, `../PLAN_DETTES.md`
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Prérequis
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.3+ avec `pdo_mysql` (les migrations utilisent des expressions MySQL,
+  ex. `timestampdiff` en colonne générée : SQLite ne suffit pas pour les tests)
+- MySQL 8
+- Composer 2
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Installation locale
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+php artisan db:seed          # rôles, catalogue des forfaits, compte ops uniquement
+php artisan serve            # http://127.0.0.1:8000 (l'API répond sous /api)
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Au premier démarrage, le compte opérateur `ops@karibu-dagoni.test` se connecte
+par code OTP e-mail : il faut donc un transport e-mail réel avant la première
+connexion (voir la checklist ci-dessous). En développement local,
+`MAIL_MAILER=log` écrit les codes dans `storage/logs/laravel.log`.
 
-## Contributing
+## Données de démonstration (opt-in)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan db:seed --class=DemoSeeder
+```
 
-## Code of Conduct
+Crée une entreprise cliente complète pour les démonstrations : référent avec mot
+de passe de démonstration connu, employés avec configuration paie,
+bénéficiaires, 2–3 semaines de pointages terminés, anomalies dans les trois
+états (ouverte/résolue/justifiée), une période de paie ouverte, une facture
+payée et une en attente. Le seeder est idempotent (rejouable) et refuse de
+tourner en production (`APP_ENV=production`). Il n'est jamais appelé par
+`DatabaseSeeder`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Identifiants de démonstration (côté tenant) :
 
-## Security Vulnerabilities
+- Référent : `referent@demo.karibu-dagoni.test` / `DemoPassword123!`
+- Employés (connexion OTP par e-mail ou téléphone, sans mot de passe) :
+  `fatima.mbae@demo.karibu-dagoni.test`, `ibrahim.abdou@demo.karibu-dagoni.test`,
+  `sitti.halima@demo.karibu-dagoni.test`
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Tests
 
-## License
+```bash
+php artisan test
+# Base dédiée requise (voir phpunit.xml : karibu_dagoni_test, utilisateur
+# renseigné par DB_USERNAME/DB_PASSWORD, comme en CI).
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Variables d'environnement (production)
+
+| Variable | Rôle |
+|---|---|
+| `APP_URL` | URL publique de l'API (génération des liens) |
+| `MAIL_MAILER` | `smtp` en production (jamais `log` : les OTP ne partiraient pas) |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME` | Serveur SMTP |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Expéditeur (défaut `no-reply@karibu-dagoni.yt`) |
+| `CORS_ALLOWED_ORIGINS` | Origines du backoffice web, séparées par des virgules |
+| `TRUSTED_PROXIES` | `*` derrière le reverse proxy seul chemin d'accès, sinon IP/CIDR du proxy |
+| `QUEUE_CONNECTION` | `database` (ou redis) : les rapports et webhooks sont traités par le worker |
+| `WEBHOOKS_ALLOW_HTTP` | `false` en production (HTTPS imposé pour les webhooks sortants) |
+
+Le compte SMTP peut aussi être enregistré en base depuis l'écran
+« Serveur email » du backoffice (`/plateforme`) : il prime alors sur
+l'environnement. Un expéditeur factice (`example.…`) ou un transport
+« log/array » **sans** SMTP enregistré fait échouer le démarrage en production
+(`ProductionMailGuard`) plutôt que de laisser la plateforme tourner sans
+pouvoir envoyer les codes de connexion.
+
+## Checklist de mise en production
+
+1. `.env` : `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` générée,
+   `APP_URL` publique.
+2. E-mail : `MAIL_MAILER=smtp` + `MAIL_HOST/PORT/USERNAME/PASSWORD` +
+   `MAIL_FROM_ADDRESS` sur le domaine de la plateforme — **avant** la première
+   connexion OTP. Alternative ou complément : compte SMTP dans
+   `/plateforme`, puis bouton « envoyer un e-mail de test ».
+3. `CORS_ALLOWED_ORIGINS` limité aux origines réelles du backoffice ;
+   `TRUSTED_PROXIES` réglé sur le reverse proxy exposant l'API.
+4. Base : `php artisan migrate --force`, puis `php artisan db:seed`
+   (ne pas lancer `DemoSeeder`).
+5. Worker de files : `php artisan queue:work` supervisé (systemd/supervisor),
+   indispensable pour les rapports de pointages et la livraison des webhooks.
+6. Scheduler : cron `* * * * * php artisan schedule:run` — il porte
+   `reports:purge` (horaire), `pointages:scan-anomalies` (quotidien 21 h 30,
+   balayage des missions ouvertes) et `tenants:anonymize-trashed` (mensuel,
+   anonymisation RGPD des anciens clients).
+7. Stockage des rapports (`REPORTS_DISK`) : disque privé, jamais servi
+   publiquement (signatures et noms de bénéficiaires).
+8. Vérifier au démarrage : l'application refuse de démarrer tant que la
+   configuration e-mail est incomplète ; l'écran `/plateforme` affiche une
+   alerte tant qu'aucun SMTP n'est enregistré.

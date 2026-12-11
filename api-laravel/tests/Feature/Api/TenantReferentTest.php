@@ -24,7 +24,7 @@ class TenantReferentTest extends ApiTestCase
         $plan = $this->plan();
 
         $response = $this->actingAs($this->superAdmin())->postJson('/api/admin/tenants', [
-            'code' => 'clinique-lagon',
+            'code' => 'clinique-mamoudzou',
             'name' => 'Clinique du Lagon',
             'address' => '12 rue des Bougainvilliers, 97600 Mamoudzou',
             'plan_id' => $plan,

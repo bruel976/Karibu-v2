@@ -78,9 +78,10 @@ async function plansExample() {
 
     // Create plan
     const newPlan = await karibuApi.plans.createPlan({
+      id: "premium",
       name: "Premium Plan",
-      price: 99,
-      features: ["feature1", "feature2"],
+      monthly_price: 99,
+      description: "Forfait premium",
     });
     console.log("Created plan:", newPlan);
 

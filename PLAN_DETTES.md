@@ -31,7 +31,7 @@ Portée : client web (`Karibu-client/`) et mobile (`mobile/`).
 
 ### P2 — Finitions
 
-5. Données « Lagon Care » héritées du template → harmoniser en « Karibu Dagoni ».
+5. ~~Données héritées du template (« Lagon Care ») → harmoniser en « Karibu Dagoni »~~ — **fait** : renommage complet (comptes démo, design system web/mobile, docs) ; la métaphore du lagon reste une description visuelle documentée dans `FICHE_IDENTITE_VISUELLE.md`.
 6. Compteurs de retards des rapports mensuels alignés sur l'heure de début par
    employé (correctif API + revue UI).
 

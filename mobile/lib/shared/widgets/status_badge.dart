@@ -6,7 +6,7 @@ import '../../app/theme.dart';
 /// info = primary (bleu), error = error, warning = warning-container.
 enum StatusTone { success, info, error, warning, neutral, outline }
 
-/// Badge de statut Lagon Care — pill « rounded-full px-sm py-xs text-micro »
+/// Badge de statut Karibu Dagoni — pill « rounded-full px-sm py-xs text-micro »
 /// avec pastille 6px, comme les badges statut du Web
 /// (bg-secondary/15 text-secondary, bg-error/15 text-error…).
 class StatusBadge extends StatelessWidget {

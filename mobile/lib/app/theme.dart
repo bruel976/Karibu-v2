@@ -1,9 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Design system « Lagon Care » — portage exact des tokens de la version Web
+/// Design system « Karibu Dagoni » — portage exact des tokens de la version Web
 /// (Karibu-client/src/styles.css). Dark = thème natif « deep water »,
-/// Light = thème « lagon clair ».
+/// Light = thème « thème clair ».
 ///
 /// Mapping typographique (Inter, identique au Web) :
 ///   displayLarge  28/36 w600  ← display-lg   (titres de page)
@@ -18,7 +18,7 @@ import 'package:flutter/material.dart';
 
 const String kInterFont = 'Inter';
 
-/// Tokens Lagon Care absents du [ColorScheme] standard.
+/// Tokens Karibu Dagoni absents du [ColorScheme] standard.
 @immutable
 class KaribuExtras extends ThemeExtension<KaribuExtras> {
   const KaribuExtras({
@@ -316,7 +316,7 @@ const KaribuExtras _darkExtras = KaribuExtras(
 );
 
 // ---------------------------------------------------------------------------
-// LIGHT — « lagon clair »
+// LIGHT — « thème clair »
 // ---------------------------------------------------------------------------
 
 const ColorScheme _lightScheme = ColorScheme(
@@ -648,6 +648,6 @@ ThemeData buildKaribuLightTheme() => _buildKaribuTheme(_lightScheme, _lightExtra
 ThemeData buildAppTheme() => buildKaribuDarkTheme();
 
 extension KaribuContext on BuildContext {
-  /// Tokens Lagon Care additionnels du thème actif.
+  /// Tokens Karibu Dagoni additionnels du thème actif.
   KaribuExtras get karibu => Theme.of(this).extension<KaribuExtras>()!;
 }

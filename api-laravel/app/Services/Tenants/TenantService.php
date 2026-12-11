@@ -7,9 +7,11 @@ use App\Exceptions\Domain\NotFound;
 use App\Exceptions\Domain\RuleViolation;
 use App\Models\Beneficiary;
 use App\Models\ExportProfile;
+use App\Models\Plan;
 use App\Models\PointageAnomaly;
 use App\Models\PointageSession;
 use App\Models\Role;
+use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Auth\AuditLogger;
@@ -138,6 +140,9 @@ class TenantService extends ResourceService
 
     protected function applyFilters(Builder $query, Criteria $criteria, Context $context): void
     {
+        // Effectif de chaque client, pour la liste de la plateforme.
+        $query->withCount(['users as employees' => fn (Builder $users) => $users->where('role', Role::EMPLOYEE)]);
+
         if ($status = $criteria->text('status')) {
             $query->where('status', $status);
         }
@@ -150,7 +155,17 @@ class TenantService extends ResourceService
      */
     public function settings(Context $context): Tenant
     {
-        return $this->currentTenant($context)->load('plan');
+        $tenant = $this->currentTenant($context)->load('plan');
+
+        // Les options du forfait voyagent avec les paramètres : l'écran de
+        // réglages doit savoir ce que le forfait autorise (géolocalisation,
+        // SMS…) sans pouvoir appeler l'endpoint de gestion des forfaits,
+        // réservé à la plateforme. Un tenant, une requête.
+        if ($tenant->plan !== null) {
+            $tenant->plan->setAttribute('options', $tenant->plan->optionSlugs());
+        }
+
+        return $tenant;
     }
 
     /**
@@ -206,8 +221,34 @@ class TenantService extends ResourceService
                 $this->provisionReferent($tenant, $referent);
             }
 
+            $this->openSubscription($tenant);
+
             return $tenant;
         });
+    }
+
+    /**
+     * Un tenant créé actif, avec son forfait et son échéance, est un client qui
+     * paie : son abonnement s'ouvre avec lui, sans quoi il resterait invisible
+     * du MRR et ne pourrait être ni renouvelé ni suspendu. Un essai ou un
+     * tenant suspendu à la création n'engage encore aucun revenu.
+     */
+    private function openSubscription(Tenant $tenant): void
+    {
+        if ($tenant->status !== 'active' || $tenant->plan_id === null) {
+            return;
+        }
+
+        Subscription::query()->withoutGlobalScope('tenant')->create([
+            'tenant_id' => $tenant->getKey(),
+            'plan_id' => $tenant->plan_id,
+            'starts_on' => now()->toDateString(),
+            'ends_on' => $tenant->expires_on,
+            'status' => 'active',
+        ]);
+
+        $prix = Plan::query()->whereKey($tenant->plan_id)->value('monthly_price');
+        $tenant->update(['mrr' => $prix === null ? 0 : (float) $prix]);
     }
 
     /**

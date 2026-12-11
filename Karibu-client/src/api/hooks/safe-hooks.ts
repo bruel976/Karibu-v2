@@ -179,7 +179,7 @@ export function useSafeInvoiceLines(invoiceId: string) {
 /**
  * Safe version of usePointages with fallback
  */
-export function useSafePointages(params?: Record<string, unknown>) {
+export function useSafePointages(params?: Record<string, unknown>, immediate = true) {
   const karibuApi = useKaribuApi();
   const page = Number(params?.["page"]) || 1;
   const perPage = Number(params?.["per_page"]) || 20;
@@ -188,6 +188,7 @@ export function useSafePointages(params?: Record<string, unknown>) {
     () => karibuApi.pointages.listPointages(params),
     createMockPaginatedResponse(MOCK_POINTAGES, page, perPage),
     "/pointages",
+    immediate,
   );
 }
 

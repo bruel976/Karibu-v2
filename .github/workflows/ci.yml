@@ -41,7 +41,10 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Générer la clé d'application
-        run: php artisan key:generate
+        # key:generate écrit dans .env : sans ce fichier (checkout nu), il échoue.
+        run: |
+          cp .env.example .env
+          php artisan key:generate
 
       - name: Tests (PHPUnit)
         run: php artisan test
@@ -71,6 +74,9 @@ jobs:
       - name: Lint (ESLint)
         run: bun run lint
 
+      - name: Format (Prettier)
+        run: bun run format:check
+
       - name: Type-check (tsc --noEmit)
         run: bun run typecheck
 
@@ -91,6 +97,9 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Épingle la version lue en développement : le stable du moment
+          # (3.50+) déprécie l'import material.dart et fait échouer analyze.
+          flutter-version: "3.44.4"
           cache: true
 
       - name: Installer les dépendances (pub)
@@ -104,3 +113,15 @@ jobs:
         # sensible aux variations de rendu inter-environnements. Ils se
         # relancent à la demande avec `flutter test --tags golden`.
         run: flutter test --exclude-tags golden
+
+      - name: Installer Java 17
+        # Le JDK par défaut du runner est trop récent pour le couple
+        # Gradle/AGP du projet : l'APK ne se construit pas avec.
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build APK debug
+        # Prouve que l'app se lie pour Android (les tests seuls ne le font pas).
+        run: flutter build apk --debug
