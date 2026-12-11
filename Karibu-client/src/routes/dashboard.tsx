@@ -488,6 +488,7 @@ function TenantDashboard({ userName }: { userName: string }) {
       color: "var(--color-outline)",
     },
   ];
+  const statusTotal = statusDistribution.reduce((sum, item) => sum + item.value, 0);
 
   const sessionStatusLabels: Record<string, { label: string; tone: string }> = {
     completed: { label: "Complet", tone: "success" },
@@ -674,7 +675,7 @@ function TenantDashboard({ userName }: { userName: string }) {
         <GlassCard className="xl:col-span-3">
           <ChartHeader
             title="Statut des pointages"
-            subtitle="Répartition de la semaine"
+            subtitle="Répartition du mois"
             icon="donut_large"
           />
           <div className="flex h-56 items-center gap-md">
@@ -714,7 +715,9 @@ function TenantDashboard({ userName }: { userName: string }) {
                 >
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
                   <span>{item.name}</span>
-                  <strong className="ml-auto text-on-surface">{item.value}%</strong>
+                  <strong className="ml-auto text-on-surface">
+                    {statusTotal > 0 ? Math.round((item.value / statusTotal) * 100) : 0}%
+                  </strong>
                 </div>
               ))}
             </div>

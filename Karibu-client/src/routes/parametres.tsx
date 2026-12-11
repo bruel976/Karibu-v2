@@ -140,7 +140,7 @@ function Parametres() {
   const isSaving = mutationStatus === "pending";
 
   return (
-    <AdminLayout allowedRoles={["super_admin", "tenant_admin"]}>
+    <AdminLayout allowedRoles={["tenant_admin"]}>
       <div className="min-h-screen px-lg py-xl">
         <div className="mx-auto flex max-w-3xl flex-col gap-lg">
           <header>

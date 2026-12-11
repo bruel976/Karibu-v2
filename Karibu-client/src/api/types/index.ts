@@ -126,8 +126,9 @@ export interface GdprConsent {
 export interface Plan {
   id: string;
   name: string;
-  price?: number;
-  features?: string[];
+  monthly_price?: string;
+  description?: string | null;
+  is_active?: boolean;
   [key: string]: unknown;
 }
 
@@ -141,9 +142,12 @@ export interface PublicPlan {
 }
 
 export interface PlanCreateRequest {
+  /** Code lisible du forfait (a-z, 0-9, - et _), choisi à la création. */
+  id: string;
   name: string;
-  price?: number;
-  features?: string[];
+  monthly_price: number;
+  description?: string | null;
+  is_active?: boolean;
   [key: string]: unknown;
 }
 
@@ -592,8 +596,8 @@ export interface Subscription {
   tenant_id?: string;
   plan_id?: string;
   status?: string;
-  starts_at?: string;
-  ends_at?: string;
+  starts_on?: string;
+  ends_on?: string | null;
   [key: string]: unknown;
 }
 

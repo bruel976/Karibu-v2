@@ -12,7 +12,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
-import { useSafeAdminSubscriptions, useSafePlans } from "@/api/hooks/safe-hooks";
+import {
+  useSafeAdminSubscriptions,
+  useSafeAdminTenants,
+  useSafePlans,
+} from "@/api/hooks/safe-hooks";
 import { useCreateSubscription, useUpdateSubscription } from "@/api/hooks/mutations";
 import {
   useSuspendTenantSubscription,
@@ -20,79 +24,84 @@ import {
 } from "@/api/hooks/mutations";
 import type { Subscription as ApiSubscription } from "@/api/types";
 
-type SubscriptionStatus = "Actif" | "En attente" | "Suspendu";
+type SubscriptionStatus = "Actif" | "Suspendu" | "Expiré" | "Résilié";
 
 type UiSubscription = {
   id: string;
   company: string;
   plan: string;
+  planId: string;
   status: SubscriptionStatus;
   renewal: string;
-  billing: "Mensuel" | "Annuel";
+  /** Date de fin au format AAAA-MM-JJ, vide si l'abonnement n'a pas d'échéance. */
+  endsOn: string;
+  monthlyPrice: number;
   tenantId: string;
 };
 
 type SubscriptionForm = {
-  company: string;
-  plan: string;
-  billing: "Mensuel" | "Annuel";
+  tenantId: string;
+  planId: string;
   status: SubscriptionStatus;
   renewalDate: string;
 };
 
 const EMPTY_SUBSCRIPTION: SubscriptionForm = {
-  company: "",
-  plan: "",
-  billing: "Mensuel",
-  status: "En attente",
+  tenantId: "",
+  planId: "",
+  status: "Actif",
   renewalDate: "",
 };
 
+/** Statuts du cycle de vie d'un abonnement, tels que l'API les connaît. */
 const STATUS_LABELS: Record<string, SubscriptionStatus> = {
   active: "Actif",
-  pending: "En attente",
   suspended: "Suspendu",
-  cancelled: "Suspendu",
+  expired: "Expiré",
+  terminated: "Résilié",
 };
 
-function toUiSubscription(api: ApiSubscription | Record<string, unknown>): UiSubscription {
+const STATUS_VALUES: Record<SubscriptionStatus, string> = {
+  Actif: "active",
+  Suspendu: "suspended",
+  Expiré: "expired",
+  Résilié: "terminated",
+};
+
+function toUiSubscription(
+  api: ApiSubscription | Record<string, unknown>,
+  tenantNames: Map<string, string>,
+): UiSubscription {
   const raw = api as ApiSubscription & Record<string, unknown>;
-  const rawStatus = String(raw.status ?? "").toLowerCase();
-  const status = STATUS_LABELS[rawStatus] ?? "En attente";
-  const startsAt = typeof raw.starts_at === "string" ? raw.starts_at : undefined;
-  const endsAt = typeof raw.ends_at === "string" ? raw.ends_at : undefined;
-  const renewalDate = endsAt ?? startsAt ?? "";
-  const renewal = renewalDate ? new Date(renewalDate).toLocaleDateString("fr-FR") : "N/A";
+  const status = STATUS_LABELS[String(raw.status ?? "").toLowerCase()] ?? "Expiré";
+  const endsOn = typeof raw.ends_on === "string" ? raw.ends_on.slice(0, 10) : "";
+  const tenantId = typeof raw.tenant_id === "string" ? raw.tenant_id : "";
+  const plan = (raw["plan"] ?? {}) as Record<string, unknown>;
 
   return {
     id: raw.id,
-    tenantId: typeof raw.tenant_id === "string" ? raw.tenant_id : "",
-    company:
-      typeof raw["company"] === "string"
-        ? raw["company"]
-        : typeof raw["tenant_name"] === "string"
-          ? raw["tenant_name"]
-          : `Entreprise ${raw.id}`,
-    plan:
-      typeof raw["plan"] === "string"
-        ? raw["plan"]
-        : typeof raw["plan_name"] === "string"
-          ? raw["plan_name"]
-          : "Forfait inconnu",
+    tenantId,
+    company: tenantNames.get(tenantId) ?? "Entreprise inconnue",
+    plan: typeof plan["name"] === "string" ? plan["name"] : "Forfait inconnu",
+    planId: typeof raw.plan_id === "string" ? raw.plan_id : "",
     status,
-    renewal,
-    billing: raw["billing"] === "yearly" || raw["billing"] === "annuel" ? "Annuel" : "Mensuel",
+    endsOn,
+    renewal: endsOn ? new Date(`${endsOn}T00:00:00`).toLocaleDateString("fr-FR") : "Sans échéance",
+    monthlyPrice: Number(plan["monthly_price"] ?? 0) || 0,
   };
 }
 
-function toApiSubscription(form: SubscriptionForm): Record<string, unknown> {
+function toApiSubscription(form: SubscriptionForm, isCreation: boolean): Record<string, unknown> {
   return {
-    tenant_name: form.company,
-    plan_name: form.plan,
-    status:
-      form.status === "Actif" ? "active" : form.status === "Suspendu" ? "suspended" : "pending",
-    billing: form.billing === "Annuel" ? "yearly" : "monthly",
-    ends_at: form.renewalDate || undefined,
+    ...(isCreation
+      ? {
+          tenant_id: form.tenantId,
+          starts_on: new Date().toISOString().slice(0, 10),
+        }
+      : {}),
+    plan_id: form.planId,
+    status: STATUS_VALUES[form.status],
+    ends_on: form.renewalDate || null,
   };
 }
 
@@ -133,6 +142,7 @@ function Abonnements() {
   const suspendMutation = useSuspendTenantSubscription();
   const reactivateMutation = useReactivateTenantSubscription();
   const { data: plansData } = useSafePlans({ page: 1, per_page: 100 });
+  const { data: tenantsData } = useSafeAdminTenants({ page: 1, per_page: 100 });
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -141,10 +151,40 @@ function Abonnements() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  const subscriptions = useMemo<UiSubscription[]>(
-    () => (data?.data ?? []).map(toUiSubscription),
-    [data],
+  const tenants = useMemo(
+    () =>
+      (tenantsData?.data ?? []).map((tenant) => ({
+        id: String((tenant as Record<string, unknown>)["id"]),
+        name: String((tenant as Record<string, unknown>)["name"] ?? "Entreprise"),
+      })),
+    [tenantsData],
   );
+
+  const subscriptions = useMemo<UiSubscription[]>(() => {
+    const names = new Map(tenants.map((tenant) => [tenant.id, tenant.name]));
+    return (data?.data ?? []).map((subscription) => toUiSubscription(subscription, names));
+  }, [data, tenants]);
+
+  // Une entreprise ne porte qu'un abonnement en cours : on ne propose à la
+  // création que celles qui n'en ont pas.
+  const tenantsWithoutSubscription = useMemo(() => {
+    const subscribed = new Set(
+      subscriptions
+        .filter((subscription) => subscription.status !== "Résilié")
+        .map((subscription) => subscription.tenantId),
+    );
+    return tenants.filter((tenant) => !subscribed.has(tenant.id));
+  }, [tenants, subscriptions]);
+
+  const now = new Date();
+  const renewalsThisMonth = subscriptions.filter((subscription) => {
+    if (subscription.status !== "Actif" || !subscription.endsOn) return false;
+    const end = new Date(`${subscription.endsOn}T00:00:00`);
+    return end.getFullYear() === now.getFullYear() && end.getMonth() === now.getMonth();
+  }).length;
+  const recurringRevenue = subscriptions
+    .filter((subscription) => subscription.status === "Actif")
+    .reduce((total, subscription) => total + subscription.monthlyPrice, 0);
 
   const planOptions = useMemo(
     () =>
@@ -165,31 +205,28 @@ function Abonnements() {
     setForm(
       subscription
         ? {
-            company: subscription.company,
-            plan: subscription.plan,
-            billing: subscription.billing,
+            tenantId: subscription.tenantId,
+            planId: subscription.planId,
             status: subscription.status,
-            renewalDate:
-              subscription.renewal === "N/A"
-                ? ""
-                : (new Date(subscription.renewal.split("/").reverse().join("-"))
-                    .toISOString()
-                    .split("T")[0] ?? ""),
+            renewalDate: subscription.endsOn,
           }
         : EMPTY_SUBSCRIPTION,
     );
     setIsFormOpen(true);
   };
 
+  const companyName = (tenantId: string) =>
+    tenants.find((tenant) => tenant.id === tenantId)?.name ?? "l'entreprise";
+
   const submitSubscription = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     try {
       if (editingId) {
-        await updateMutation.execute(editingId, toApiSubscription(form));
-        setNotice(`L'abonnement de ${form.company} a été modifié.`);
+        await updateMutation.execute(editingId, toApiSubscription(form, false));
+        setNotice(`L'abonnement de ${companyName(form.tenantId)} a été modifié.`);
       } else {
-        await createMutation.execute(toApiSubscription(form));
-        setNotice(`L'abonnement de ${form.company} a été créé.`);
+        await createMutation.execute(toApiSubscription(form, true));
+        setNotice(`L'abonnement de ${companyName(form.tenantId)} a été créé.`);
       }
       setIsFormOpen(false);
       void refetch();
@@ -319,11 +356,16 @@ function Abonnements() {
                 },
                 {
                   label: "Renouvellements ce mois",
-                  value: "-",
+                  value: String(renewalsThisMonth),
                   icon: CalendarClock,
                   color: "text-primary",
                 },
-                { label: "Revenu récurrent", value: "-", icon: CreditCard, color: "text-tertiary" },
+                {
+                  label: "Revenu récurrent",
+                  value: `${recurringRevenue.toLocaleString("fr-FR")} €`,
+                  icon: CreditCard,
+                  color: "text-tertiary",
+                },
               ] as { label: string; value: string; icon: LucideIcon; color: string }[]
             ).map(({ label, value, icon: Icon, color }) => (
               <div
@@ -383,8 +425,9 @@ function Abonnements() {
                 >
                   <option value="">Tous les statuts</option>
                   <option value="Actif">Actifs</option>
-                  <option value="En attente">En attente</option>
                   <option value="Suspendu">Suspendus</option>
+                  <option value="Expiré">Expirés</option>
+                  <option value="Résilié">Résiliés</option>
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-[18px] -translate-y-1/2 text-on-surface-variant" />
               </div>
@@ -493,57 +536,50 @@ function Abonnements() {
             <div className="grid grid-cols-1 gap-md md:grid-cols-2">
               <label className="flex flex-col gap-xs">
                 <span className="font-label-md text-label-md text-on-surface">Entreprise</span>
-                <input
+                <select
                   className="rounded-xl border border-glass bg-glass px-sm py-sm text-body-md outline-none backdrop-blur-xl focus:border-primary"
-                  placeholder="ex. Clinique Lagon Bleu"
+                  disabled={Boolean(editingId)}
                   required
-                  value={form.company}
-                  onChange={(event) => setForm({ ...form, company: event.target.value })}
-                />
+                  value={form.tenantId}
+                  onChange={(event) => setForm({ ...form, tenantId: event.target.value })}
+                >
+                  <option value="">Sélectionner une entreprise</option>
+                  {(editingId ? tenants : tenantsWithoutSubscription).map((tenant) => (
+                    <option key={tenant.id} value={tenant.id}>
+                      {tenant.name}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="flex flex-col gap-xs">
                 <span className="font-label-md text-label-md text-on-surface">Forfait</span>
                 <select
                   className="rounded-xl border border-glass bg-glass px-sm py-sm text-body-md outline-none backdrop-blur-xl focus:border-primary"
-                  value={form.plan}
-                  onChange={(event) => setForm({ ...form, plan: event.target.value })}
+                  required
+                  value={form.planId}
+                  onChange={(event) => setForm({ ...form, planId: event.target.value })}
                 >
                   <option value="">Sélectionner un forfait</option>
                   {planOptions.map((plan) => (
-                    <option key={plan.id} value={plan.name}>
+                    <option key={plan.id} value={plan.id}>
                       {plan.name}
                     </option>
                   ))}
-                  {form.plan && !planOptions.some((plan) => plan.name === form.plan) && (
-                    <option value={form.plan}>{form.plan}</option>
-                  )}
                 </select>
               </label>
-              <label className="flex flex-col gap-xs">
-                <span className="font-label-md text-label-md text-on-surface">Périodicité</span>
-                <select
-                  className="rounded-xl border border-glass bg-glass px-sm py-sm text-body-md outline-none backdrop-blur-xl focus:border-primary"
-                  value={form.billing}
-                  onChange={(event) =>
-                    setForm({ ...form, billing: event.target.value as SubscriptionForm["billing"] })
-                  }
-                >
-                  <option>Mensuel</option>
-                  <option>Annuel</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-xs">
+              <label className="flex flex-col gap-xs md:col-span-2">
                 <span className="font-label-md text-label-md text-on-surface">Statut</span>
                 <select
                   className="rounded-xl border border-glass bg-glass px-sm py-sm text-body-md outline-none backdrop-blur-xl focus:border-primary"
                   value={form.status}
                   onChange={(event) =>
-                    setForm({ ...form, status: event.target.value as SubscriptionForm["status"] })
+                    setForm({ ...form, status: event.target.value as SubscriptionStatus })
                   }
                 >
                   <option>Actif</option>
-                  <option>En attente</option>
                   <option>Suspendu</option>
+                  <option>Expiré</option>
+                  <option>Résilié</option>
                 </select>
               </label>
               <label className="flex flex-col gap-xs md:col-span-2">

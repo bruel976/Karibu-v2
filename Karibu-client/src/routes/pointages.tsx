@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Download, X } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
-import { useSafePointages } from "@/api/hooks/safe-hooks";
+import { useSafeBeneficiaries, useSafePointages, useSafeTeamMembers } from "@/api/hooks/safe-hooks";
 import { useResolvePointageAnomaly } from "@/api/hooks/mutations";
 import { useKaribuApi } from "@/api/react-provider";
 import { userMessageForError } from "@/api/utils/errors";
@@ -138,6 +138,31 @@ function toLocation(
   };
 }
 
+/** L'API porte la position à plat (`arrival_lat`, `arrival_lng`, `arrival_address`). */
+function toFlatLocation(
+  raw: Record<string, unknown>,
+  prefix: "arrival" | "departure",
+): { lat: number; lng: number; adresse?: string | undefined } | undefined {
+  const lat = raw[`${prefix}_lat`];
+  const lng = raw[`${prefix}_lng`];
+  if (lat === null || lat === undefined || lng === null || lng === undefined) return undefined;
+  const address = raw[`${prefix}_address`];
+  return toLocation({
+    lat,
+    lng,
+    adresse: typeof address === "string" ? address : undefined,
+  });
+}
+
+function beneficiaryName(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  const name = [record["first_name"], record["last_name"]]
+    .filter((part): part is string => typeof part === "string" && part.length > 0)
+    .join(" ");
+  return name || undefined;
+}
+
 function toAnomalies(value: unknown):
   | {
       id?: string | undefined;
@@ -184,7 +209,10 @@ function getStringField(data: Record<string, unknown>, keys: string[]): string |
   return undefined;
 }
 
-function toUiPointage(apiPointage: ApiPointage): UiPointage {
+function toUiPointage(
+  apiPointage: ApiPointage,
+  beneficiaryNames?: ReadonlyMap<string, string>,
+): UiPointage {
   const raw = apiPointage as ApiPointage & Record<string, unknown>;
   const arrival = typeof raw.arrival_time === "string" ? raw.arrival_time : undefined;
   const departure = typeof raw.departure_time === "string" ? raw.departure_time : undefined;
@@ -207,7 +235,9 @@ function toUiPointage(apiPointage: ApiPointage): UiPointage {
   }
 
   let duree: string | undefined;
-  if (arrival && departure) {
+  if (typeof raw["duration_minutes"] === "number" && departure) {
+    duree = formatDuration(raw["duration_minutes"]);
+  } else if (arrival && departure) {
     const arrivalDate = new Date(arrival);
     const departureDate = new Date(departure);
     if (!Number.isNaN(arrivalDate.getTime()) && !Number.isNaN(departureDate.getTime())) {
@@ -230,22 +260,29 @@ function toUiPointage(apiPointage: ApiPointage): UiPointage {
     employeId: getStringField(raw, ["employee_id", "employe_id", "user_id", "agent_id"]),
     employeNom,
     beneficiaryId: getStringField(raw, ["beneficiary_id", "beneficiaire_id", "beneficiaryId"]),
-    beneficiaryNom: getStringField(raw, [
-      "beneficiary_name",
-      "beneficiaire_nom",
-      "beneficiaryNom",
-      "beneficiaire",
-    ]),
+    beneficiaryNom:
+      getStringField(raw, [
+        "beneficiary_name",
+        "beneficiaire_nom",
+        "beneficiaryNom",
+        "beneficiaire",
+        "arrival_beneficiary_name",
+      ]) ??
+      beneficiaryName(raw["beneficiary"]) ??
+      beneficiaryNames?.get(getStringField(raw, ["beneficiary_id"]) ?? ""),
     date: raw.date,
     statut,
     localisation:
       getStringField(raw, ["location", "adresse", "address", "site", "localisation"]) ??
+      getStringField(raw, ["arrival_address"]) ??
       toLocation(raw["location"])?.adresse,
     arrivee: arrival
       ? {
           heure: toTimeString(arrival),
           timestamp: arrival,
-          localisation: toLocation(raw["arrival_location"] ?? raw["arrival_localisation"]),
+          localisation:
+            toLocation(raw["arrival_location"] ?? raw["arrival_localisation"]) ??
+            toFlatLocation(raw, "arrival"),
           photo: getStringField(raw, ["arrival_photo", "arrivalPhoto", "photo_arrivee"]),
           signatureEmploye: getStringField(raw, [
             "arrival_employee_signature",
@@ -259,7 +296,9 @@ function toUiPointage(apiPointage: ApiPointage): UiPointage {
       ? {
           heure: toTimeString(departure),
           timestamp: departure,
-          localisation: toLocation(raw["departure_location"] ?? raw["departure_localisation"]),
+          localisation:
+            toLocation(raw["departure_location"] ?? raw["departure_localisation"]) ??
+            toFlatLocation(raw, "departure"),
           photo: getStringField(raw, ["departure_photo", "departurePhoto", "photo_depart"]),
           signatureEmploye: getStringField(raw, [
             "departure_employee_signature",
@@ -322,7 +361,31 @@ function Pointages() {
     isUsingFallback,
     execute: refetch,
   } = useSafePointages({ page: 1, per_page: 50 });
-  const pointages = useMemo(() => (data?.data ?? []).map(toUiPointage), [data]);
+  const { data: beneficiariesData } = useSafeBeneficiaries({ page: 1, per_page: 100 });
+  const { data: teamData } = useSafeTeamMembers({ page: 1, per_page: 100 });
+
+  const beneficiaries = useMemo(
+    () =>
+      (beneficiariesData?.data ?? []).map((item) => ({
+        id: String((item as Record<string, unknown>)["id"]),
+        name: beneficiaryName(item) ?? "Bénéficiaire",
+      })),
+    [beneficiariesData],
+  );
+  const employees = useMemo(
+    () =>
+      (teamData?.data ?? [])
+        .filter((member) => (member as Record<string, unknown>)["role"] === "employee")
+        .map((member) => ({
+          id: String((member as Record<string, unknown>)["id"]),
+          name: beneficiaryName(member) ?? "Employé",
+        })),
+    [teamData],
+  );
+  const pointages = useMemo(() => {
+    const names = new Map(beneficiaries.map((item) => [item.id, item.name]));
+    return (data?.data ?? []).map((item) => toUiPointage(item, names));
+  }, [data, beneficiaries]);
 
   const [filters, setFilters] = useState({
     dateDebut: "",
@@ -441,8 +504,11 @@ function Pointages() {
                   onChange={(event) => setFilters({ ...filters, employeId: event.target.value })}
                 >
                   <option value="">Tous</option>
-                  <option value="1">Fatima M'Bae</option>
-                  <option value="2">Ibrahim Ali</option>
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.name}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="flex flex-col gap-xs">
@@ -455,9 +521,11 @@ function Pointages() {
                   }
                 >
                   <option value="">Tous</option>
-                  <option value="1">Fatima M'Bae</option>
-                  <option value="2">Mariam Saïd</option>
-                  <option value="3">Moussa Ahamada</option>
+                  {beneficiaries.map((beneficiary) => (
+                    <option key={beneficiary.id} value={beneficiary.id}>
+                      {beneficiary.name}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="flex flex-col gap-xs">

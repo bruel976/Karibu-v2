@@ -116,7 +116,7 @@ class ApiExceptionRenderer
      */
     private static function message(string $message, int $period): string
     {
-        if ($message !== '' && ! str_contains($message, 'No query results')) {
+        if ($message !== '' && ! str_contains($message, 'No query results') && $message !== 'Too Many Attempts.') {
             return $message;
         }
 

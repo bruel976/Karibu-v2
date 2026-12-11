@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Play, Sparkles } from "lucide-react";
+import { fullName } from "@/lib/utils";
 import { useSafePayrollAllocationPreview, useSafeTeamMembers } from "@/api/hooks/safe-hooks";
 import { useGeneratePayrollAllocation } from "@/api/hooks/mutations";
 import { SectionHeader, formatMinutes, formatPeriod, currentPeriod, inputClass } from "./shared";
@@ -68,7 +69,7 @@ export function VentilationSection({ onGenerated }: { onGenerated: () => void })
             <option value="">Tous les employés</option>
             {employees.map((employee) => (
               <option key={employee.id} value={employee.id}>
-                {employee.name}
+                {fullName(employee)}
               </option>
             ))}
           </select>

@@ -1,100 +1,89 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CircleCheck, Download, Pencil, Star, Trash2, X } from "lucide-react";
+import { CircleCheck, Download, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
-import { useSafePlans } from "@/api/hooks/safe-hooks";
+import { useSafeAdminDashboard, useSafeAdminTenants, useSafePlans } from "@/api/hooks/safe-hooks";
+import { useKaribuApi } from "@/api/react-provider";
 import { useCreatePlan, useUpdatePlan, useDeletePlan } from "@/api/hooks/mutations";
 import type { Plan as ApiPlan, PlanCreateRequest } from "@/api/types";
 
 type UiPlan = {
   id: string;
   name: string;
+  /** Prix mensuel en euros ; vide pour un forfait sur devis (0 € en base). */
   price: string;
-  adminLimit: string;
-  employeeLimit: string;
-  beneficiaryLimit: string;
   description: string;
-  features: string[];
+  options: string[];
   activeCompanies?: number | undefined;
 };
 
 type PlanForm = {
   name: string;
   price: string;
-  adminLimit: string;
-  employeeLimit: string;
-  beneficiaryLimit: string;
   description: string;
 };
 
 const EMPTY_PLAN: PlanForm = {
   name: "",
   price: "",
-  adminLimit: "",
-  employeeLimit: "",
-  beneficiaryLimit: "",
   description: "",
 };
 
-function parseLimit(features: string[] | undefined, keywords: string[]): string {
-  if (!features) return "";
-  for (const feature of features) {
-    const lower = feature.toLowerCase();
-    for (const keyword of keywords) {
-      if (lower.includes(keyword)) {
-        const match = feature.match(/(\d+)/);
-        if (match) return match[1] ?? "";
-      }
-    }
-  }
-  return "";
+/** Options du catalogue commercial : ce qu'un forfait donne le droit d'utiliser. */
+const OPTION_LABELS: Record<string, string> = {
+  pdf_export: "Export PDF des rapports",
+  advanced_reports: "Rapports avancés",
+  geolocation: "Géolocalisation des pointages",
+  sms: "Notifications SMS",
+  api_access: "Accès API",
+};
+
+const OPTION_SLUGS = Object.keys(OPTION_LABELS);
+
+function optionLabel(slug: string): string {
+  return OPTION_LABELS[slug] ?? slug;
 }
 
-function toUiPlan(apiPlan: ApiPlan): UiPlan {
+function slugify(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50);
+}
+
+function toUiPlan(
+  apiPlan: ApiPlan,
+  options: string[],
+  activeCompanies: number | undefined,
+): UiPlan {
   const raw = apiPlan as ApiPlan & Record<string, unknown>;
-  const features = Array.isArray(raw.features) ? raw.features.map((f) => String(f)) : [];
-  const price = typeof raw.price === "number" ? String(raw.price) : "";
+  const monthly = Number(raw["monthly_price"] ?? 0);
 
   return {
     id: raw.id,
     name: raw.name,
-    price,
-    adminLimit: parseLimit(features, ["admin", "administrator"]),
-    employeeLimit: parseLimit(features, ["employee", "user", "member"]),
-    beneficiaryLimit: parseLimit(features, ["beneficiary", "patient"]),
-    description: features.join(". "),
-    features,
-    activeCompanies:
-      typeof raw["active_companies"] === "number"
-        ? raw["active_companies"]
-        : typeof raw["activeCompanies"] === "number"
-          ? raw["activeCompanies"]
-          : undefined,
+    price: monthly > 0 ? String(monthly) : "",
+    description: typeof raw["description"] === "string" ? raw["description"] : "",
+    options,
+    activeCompanies,
   };
 }
 
-function toApiPlan(form: PlanForm): PlanCreateRequest {
-  const features: string[] = [];
-  if (form.employeeLimit) features.push(`Up to ${form.employeeLimit} employees`);
-  if (form.adminLimit) features.push(`Up to ${form.adminLimit} administrators`);
-  if (form.beneficiaryLimit) features.push(`Up to ${form.beneficiaryLimit} beneficiaries`);
-  if (form.description) features.push(form.description);
-
+function toApiPlan(form: PlanForm, id: string): PlanCreateRequest {
   return {
-    name: form.name,
-    ...(form.price ? { price: Number(form.price) } : {}),
-    features,
+    id,
+    name: form.name.trim(),
+    monthly_price: form.price ? Number(form.price) : 0,
+    description: form.description.trim() || null,
   };
 }
 
 function formatPrice(value: string): string {
   if (!value) return "Sur devis";
-  return `${value}€`;
-}
-
-function formatLimit(value: string | undefined): string {
-  if (!value) return "Illimités";
-  return value;
+  return `${Number(value).toLocaleString("fr-FR")} €`;
 }
 
 export const Route = createFileRoute("/forfaits")({
@@ -126,6 +115,9 @@ function Forfaits() {
     isUsingFallback,
     execute: refetch,
   } = useSafePlans({ page: 1, per_page: 50 });
+  const karibuApi = useKaribuApi();
+  const { data: tenantsData } = useSafeAdminTenants({ page: 1, per_page: 100 });
+  const { data: dashboard } = useSafeAdminDashboard();
   const createMutation = useCreatePlan();
   const updateMutation = useUpdatePlan();
   const deleteMutation = useDeletePlan();
@@ -135,7 +127,57 @@ function Forfaits() {
   const [form, setForm] = useState<PlanForm>(EMPTY_PLAN);
   const [notice, setNotice] = useState("");
 
-  const plans = useMemo<UiPlan[]>(() => (data?.data ?? []).map(toUiPlan), [data]);
+  const [optionsByPlan, setOptionsByPlan] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const apiPlans = data?.data ?? [];
+    void Promise.all(
+      apiPlans.map(async (plan) => {
+        try {
+          const result = (await karibuApi.plans.getPlanOptions(plan.id)) as unknown;
+          const list = Array.isArray(result)
+            ? result
+            : ((result as { data?: unknown[] } | null)?.data ?? []);
+          const slugs = list.map((item) =>
+            typeof item === "string" ? item : String((item as { slug?: string }).slug ?? ""),
+          );
+          return [plan.id, slugs.filter(Boolean)] as const;
+        } catch {
+          return [plan.id, [] as string[]] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!cancelled) setOptionsByPlan(Object.fromEntries(entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [data, karibuApi]);
+
+  const companiesByPlan = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const tenant of tenantsData?.data ?? []) {
+      const planId = String((tenant as Record<string, unknown>)["plan_id"] ?? "");
+      if (planId) counts[planId] = (counts[planId] ?? 0) + 1;
+    }
+    return counts;
+  }, [tenantsData]);
+
+  const plans = useMemo<UiPlan[]>(
+    () =>
+      (data?.data ?? [])
+        .map((plan) => toUiPlan(plan, optionsByPlan[plan.id] ?? [], companiesByPlan[plan.id] ?? 0))
+        // Grille croissante ; les forfaits sur devis (prix nul) en dernier.
+        .sort(
+          (a, b) =>
+            (Number(a.price) || Number.MAX_SAFE_INTEGER) -
+            (Number(b.price) || Number.MAX_SAFE_INTEGER),
+        ),
+    [data, optionsByPlan, companiesByPlan],
+  );
+
+  const mrr = Number((dashboard as Record<string, unknown> | undefined)?.["mrr"] ?? 0) || 0;
 
   useEffect(() => {
     if (!notice) return;
@@ -150,9 +192,6 @@ function Forfaits() {
         ? {
             name: plan.name,
             price: plan.price,
-            adminLimit: plan.adminLimit,
-            employeeLimit: plan.employeeLimit,
-            beneficiaryLimit: plan.beneficiaryLimit,
             description: plan.description,
           }
         : EMPTY_PLAN,
@@ -164,10 +203,10 @@ function Forfaits() {
     event.preventDefault();
     try {
       if (editingId) {
-        await updateMutation.execute(editingId, toApiPlan(form));
+        await updateMutation.execute(editingId, toApiPlan(form, editingId));
         setNotice(`Le forfait ${form.name} a été modifié avec succès.`);
       } else {
-        await createMutation.execute(toApiPlan(form));
+        await createMutation.execute(toApiPlan(form, slugify(form.name)));
         setNotice(`Le forfait ${form.name} a été créé avec succès.`);
       }
       setIsFormOpen(false);
@@ -182,6 +221,9 @@ function Forfaits() {
   };
 
   const handleDelete = async (plan: UiPlan) => {
+    if (!window.confirm(`Supprimer le forfait « ${plan.name} » ? Cette action est définitive.`)) {
+      return;
+    }
     try {
       await deleteMutation.execute(plan.id);
       setNotice(`Le forfait ${plan.name} a été supprimé.`);
@@ -195,13 +237,11 @@ function Forfaits() {
 
   const exportPlansCsv = () => {
     const csv = [
-      ["Forfait", "Prix mensuel", "Employés", "Administrateurs", "Bénéficiaires"],
+      ["Forfait", "Prix mensuel", "Options incluses"],
       ...plans.map((plan) => [
         plan.name,
-        `${plan.price || "Sur devis"}`,
-        plan.employeeLimit || "Illimités",
-        plan.adminLimit || "Illimités",
-        plan.beneficiaryLimit || "Illimités",
+        formatPrice(plan.price),
+        plan.options.map(optionLabel).join(" ; ") || "Aucune",
       ]),
     ]
       .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
@@ -221,7 +261,7 @@ function Forfaits() {
     deleteMutation.status === "pending";
 
   const planRows = plans.length > 0 ? plans : [];
-  const highlightedIndex = planRows.findIndex((p) => p.name.toLowerCase().includes("premium"));
+  const highlightedIndex = planRows.findIndex((p) => p.id === "pro");
 
   return (
     <AdminLayout allowedRoles={["super_admin"]}>
@@ -237,8 +277,8 @@ function Forfaits() {
                 Gestion des Forfaits
               </h1>
               <p className="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">
-                Configurez les offres d'abonnement, définissez les plafonds d'utilisateurs et
-                ajustez les tarifications pour les structures partenaires.
+                Configurez les offres d'abonnement, les options incluses dans chacune et les
+                tarifications pour les structures partenaires.
               </p>
             </div>
             <div className="col-span-12 md:col-span-5 lg:col-span-4 flex flex-col gap-sm justify-end">
@@ -247,9 +287,21 @@ function Forfaits() {
                   <span className="block font-caption text-caption text-outline uppercase tracking-wider mb-base">
                     Revenu Mensuel Récurrent
                   </span>
-                  <span className="font-headline-lg text-headline-lg text-on-surface">-</span>
+                  <span className="font-headline-lg text-headline-lg text-on-surface">
+                    {mrr.toLocaleString("fr-FR")} €
+                  </span>
                 </div>
               </div>
+            </div>
+            <div className="col-span-12 flex justify-end">
+              <button
+                className="flex items-center gap-xs rounded-full bg-primary px-lg py-sm font-label-md text-label-md text-on-primary hover:bg-primary-container"
+                onClick={() => openPlanForm()}
+                type="button"
+              >
+                <Plus className="size-5" />
+                Nouveau forfait
+              </button>
             </div>
             {notice && (
               <div className="col-span-12 flex items-center justify-between rounded-lg bg-secondary-fixed/30 px-md py-sm text-body-md text-on-surface">
@@ -373,11 +425,10 @@ function Forfaits() {
                         }`}
                       ></div>
                       <div className="space-y-sm mb-lg flex-grow relative z-10">
-                        {[
-                          `Jusqu'à ${formatLimit(plan.employeeLimit)} employés`,
-                          `Jusqu'à ${formatLimit(plan.adminLimit)} administrateurs`,
-                          `${formatLimit(plan.beneficiaryLimit)} bénéficiaires max`,
-                        ].map((feature) => (
+                        {(plan.options.length > 0
+                          ? plan.options.map(optionLabel)
+                          : ["Fonctions de base uniquement"]
+                        ).map((feature) => (
                           <div className="flex items-center gap-sm" key={feature}>
                             <CircleCheck className="size-5 text-secondary" />
                             <span
@@ -424,7 +475,7 @@ function Forfaits() {
                       Matrice des Fonctionnalités
                     </h2>
                     <p className="font-body-md text-body-md text-on-surface-variant">
-                      Vue détaillée des allocations par forfait.
+                      Options incluses dans chaque forfait.
                     </p>
                   </div>
                   <button
@@ -461,16 +512,18 @@ function Forfaits() {
                     <tbody className="font-body-md text-body-md text-on-surface divide-y divide-outline-variant/10">
                       {(
                         [
-                          ["Prix de base", (plan: UiPlan) => `${plan.price || "Sur mesure"} € / m`],
-                          ["Limite Employés", (plan: UiPlan) => formatLimit(plan.employeeLimit)],
                           [
-                            "Limite Administrateurs",
-                            (plan: UiPlan) => formatLimit(plan.adminLimit),
+                            "Prix de base",
+                            (plan: UiPlan) =>
+                              plan.price ? `${formatPrice(plan.price)} / mois` : "Sur devis",
                           ],
-                          [
-                            "Limite Bénéficiaires",
-                            (plan: UiPlan) => formatLimit(plan.beneficiaryLimit),
-                          ],
+                          ...OPTION_SLUGS.map(
+                            (slug) =>
+                              [
+                                optionLabel(slug),
+                                (plan: UiPlan) => (plan.options.includes(slug) ? "Inclus" : "—"),
+                              ] as [string, (plan: UiPlan) => string],
+                          ),
                         ] satisfies Array<[string, (plan: UiPlan) => string]>
                       ).map(([label, formatter]) => (
                         <tr
@@ -509,7 +562,7 @@ function Forfaits() {
                   {editingId ? "Modifier un forfait" : "Créer un forfait"}
                 </h2>
                 <p className="font-body-md text-body-md text-on-surface-variant">
-                  Définissez le prix et les limites incluses dans l'offre.
+                  Définissez le nom, le prix mensuel et la description de l'offre.
                 </p>
               </div>
               <button
@@ -525,10 +578,7 @@ function Forfaits() {
               {(
                 [
                   ["name", "Nom du forfait", "text"],
-                  ["price", "Prix mensuel (€)", "number"],
-                  ["adminLimit", "Nombre d'administrateurs", "number"],
-                  ["employeeLimit", "Limite d'employés", "number"],
-                  ["beneficiaryLimit", "Limite de bénéficiaires", "number"],
+                  ["price", "Prix mensuel (€) — vide ou 0 = sur devis", "number"],
                 ] as const
               ).map(([field, label, type]) => (
                 <label className="flex flex-col gap-xs" key={field}>
@@ -536,18 +586,9 @@ function Forfaits() {
                   <input
                     className="rounded-lg border border-outline-variant bg-surface-container-low px-sm py-sm text-body-md text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                     min={type === "number" ? "0" : undefined}
-                    placeholder={
-                      field === "name"
-                        ? "ex. Business Premium"
-                        : field === "price"
-                          ? "ex. 399"
-                          : field === "adminLimit"
-                            ? "ex. 5 (vide = illimité)"
-                            : field === "employeeLimit"
-                              ? "ex. 50"
-                              : "ex. 200"
-                    }
+                    placeholder={field === "name" ? "ex. Business Premium" : "ex. 99"}
                     required={field === "name"}
+                    step={type === "number" ? "0.01" : undefined}
                     type={type}
                     value={form[field]}
                     onChange={(event) => setForm({ ...form, [field]: event.target.value })}
@@ -558,7 +599,7 @@ function Forfaits() {
                 <span className="font-label-md text-label-md text-on-surface">Description</span>
                 <textarea
                   className="min-h-24 rounded-lg border border-outline-variant bg-surface-container-low px-sm py-sm text-body-md text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                  placeholder="Décrivez les services et limites inclus dans ce forfait..."
+                  placeholder="Décrivez à qui s'adresse ce forfait..."
                   value={form.description}
                   onChange={(event) => setForm({ ...form, description: event.target.value })}
                 />

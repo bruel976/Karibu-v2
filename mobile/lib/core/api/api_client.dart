@@ -24,7 +24,7 @@ class ApiClient {
 
   static const String _envBaseUrl = String.fromEnvironment(
     'KARIBU_API_URL',
-    defaultValue: 'http://10.0.2.2:4000',
+    defaultValue: 'http://10.0.2.2:8000/api',
   );
 
   /// Délais d'attente. Sans eux, un réseau **dégradé mais pas coupé** — le cas
@@ -72,7 +72,7 @@ class ApiClient {
       final base = Uri.base;
       final scheme = base.scheme.isNotEmpty ? base.scheme : 'http';
       final host = base.host.isNotEmpty ? base.host : 'localhost';
-      return '$scheme://$host:4000';
+      return '$scheme://$host:8000/api';
     }
     return trimmed;
   }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { fullName } from "@/lib/utils";
 import { useSafePayrollLines, useSafeTeamMembers } from "@/api/hooks/safe-hooks";
 import {
   useCreatePayrollLine,
@@ -67,7 +68,7 @@ export function PayrollLinesSection({ refreshKey }: { refreshKey: number }) {
 
   const employees = useMemo(() => {
     const members = teamData?.data ?? [];
-    return new Map(members.map((member) => [member.id, member.name]));
+    return new Map(members.map((member) => [member.id, fullName(member)]));
   }, [teamData]);
 
   useEffect(() => {
@@ -206,7 +207,7 @@ export function PayrollLinesSection({ refreshKey }: { refreshKey: number }) {
             <option value="">Tous</option>
             {employeeOptions.map((employee) => (
               <option key={employee.id} value={employee.id}>
-                {employee.name}
+                {fullName(employee)}
               </option>
             ))}
           </select>
@@ -324,7 +325,7 @@ export function PayrollLinesSection({ refreshKey }: { refreshKey: number }) {
                 <option value="">Sélectionner…</option>
                 {employeeOptions.map((employee) => (
                   <option key={employee.id} value={employee.id}>
-                    {employee.name}
+                    {fullName(employee)}
                   </option>
                 ))}
               </select>

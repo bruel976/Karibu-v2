@@ -70,7 +70,7 @@ const NAV = [
     to: "/parametres",
     icon: "settings",
     label: "Paramètres",
-    roles: ["super_admin", "tenant_admin"],
+    roles: ["tenant_admin"],
   },
 ] as const;
 

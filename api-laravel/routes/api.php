@@ -72,14 +72,14 @@ Route::middleware('permission:admin.settings.public.view')
 // limites de débit sont par IP et par minute.
 
 Route::prefix('auth')->group(function () {
-    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-    Route::post('refresh', [AuthController::class, 'refresh'])->middleware('throttle:30,1');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:10,1,auth-login');
+    Route::post('refresh', [AuthController::class, 'refresh'])->middleware('throttle:30,1,auth-refresh');
 
-    Route::post('otp/request', [OtpController::class, 'request'])->middleware('throttle:5,1');
-    Route::post('otp/verify', [OtpController::class, 'verify'])->middleware('throttle:10,1');
+    Route::post('otp/request', [OtpController::class, 'request'])->middleware('throttle:5,1,otp-request');
+    Route::post('otp/verify', [OtpController::class, 'verify'])->middleware('throttle:10,1,otp-verify');
 
     Route::post('invitation/accept', [InvitationAcceptanceController::class, 'accept'])
-        ->middleware('throttle:10,1');
+        ->middleware('throttle:10,1,invitation-accept');
 });
 
 // --- Compte de l'utilisateur courant ------------------------------------
@@ -92,8 +92,8 @@ Route::prefix('auth')->middleware('permission:auth.account')->group(function () 
 
     // L'adresse e-mail porte les codes de connexion : elle change en deux
     // temps, un code étant envoyé à la seule nouvelle adresse.
-    Route::post('email', [EmailChangeController::class, 'request'])->middleware('throttle:5,1');
-    Route::post('email/confirm', [EmailChangeController::class, 'confirm'])->middleware('throttle:10,1');
+    Route::post('email', [EmailChangeController::class, 'request'])->middleware('throttle:5,1,email-change-request');
+    Route::post('email/confirm', [EmailChangeController::class, 'confirm'])->middleware('throttle:10,1,email-change-confirm');
     Route::delete('email', [EmailChangeController::class, 'cancel']);
 
     Route::get('permissions', [PermissionController::class, 'mine']);
@@ -218,7 +218,7 @@ Route::prefix('admin')->group(function () {
         Route::get('settings', [PlatformSettingsController::class, 'show']);
         Route::put('settings', [PlatformSettingsController::class, 'update']);
         Route::post('settings/test-email', [PlatformSettingsController::class, 'testEmail'])
-            ->middleware('throttle:5,1');
+            ->middleware('throttle:5,1,settings-test-email');
 
         // Rôles et autorisations : lecture seule, la matrice est la source de vérité.
         Route::get('roles', [RoleController::class, 'index']);

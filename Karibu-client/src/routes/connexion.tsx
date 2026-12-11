@@ -1,8 +1,9 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { ArrowLeft, Eye, EyeOff, KeyRound, LogIn, RefreshCw, ShieldCheck } from "lucide-react";
 import { LOGO_URL } from "@/components/AdminLayout";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { isMockAuthEnabled } from "@/api/config";
 import { MOCK_LOGIN_HINTS, useAuth, type AuthUser } from "@/lib/auth";
 
 export const Route = createFileRoute("/connexion")({
@@ -41,8 +42,7 @@ function Connexion() {
   // Pendant le parcours OTP, l'utilisateur est déjà authentifié (jetons stockés)
   // : on ne redirige vers le tableau de bord que depuis l'écran de login.
   if (user && step === "login") {
-    void navigate({ to: "/dashboard", replace: true });
-    return null;
+    return <Navigate to="/dashboard" replace />;
   }
 
   const submitLogin = async (event: FormEvent<HTMLFormElement>) => {
@@ -256,25 +256,29 @@ function Connexion() {
                   Première connexion ? Recevoir un code
                 </button>
               </form>
-              <div className="mt-xl rounded-2xl border border-glass bg-glass-faint p-md backdrop-blur-xl">
-                <p className="font-label-md text-on-surface">Comptes de démonstration</p>
-                <div className="mt-sm flex flex-col gap-sm">
-                  {MOCK_LOGIN_HINTS.map((demo) => (
-                    <button
-                      className="flex items-center justify-between rounded-xl border border-glass bg-glass-faint px-sm py-sm text-left hover:bg-glass-hover-strong"
-                      key={demo.email}
-                      onClick={() => fillDemo(demo.email, demo.password)}
-                      type="button"
-                    >
-                      <span>
-                        <strong className="block text-body-sm text-on-surface">{demo.role}</strong>
-                        <span className="text-caption text-on-surface-variant">{demo.email}</span>
-                      </span>
-                      <LogIn className="size-5 text-primary" />
-                    </button>
-                  ))}
+              {isMockAuthEnabled() && (
+                <div className="mt-xl rounded-2xl border border-glass bg-glass-faint p-md backdrop-blur-xl">
+                  <p className="font-label-md text-on-surface">Comptes de démonstration</p>
+                  <div className="mt-sm flex flex-col gap-sm">
+                    {MOCK_LOGIN_HINTS.map((demo) => (
+                      <button
+                        className="flex items-center justify-between rounded-xl border border-glass bg-glass-faint px-sm py-sm text-left hover:bg-glass-hover-strong"
+                        key={demo.email}
+                        onClick={() => fillDemo(demo.email, demo.password)}
+                        type="button"
+                      >
+                        <span>
+                          <strong className="block text-body-sm text-on-surface">
+                            {demo.role}
+                          </strong>
+                          <span className="text-caption text-on-surface-variant">{demo.email}</span>
+                        </span>
+                        <LogIn className="size-5 text-primary" />
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
 
