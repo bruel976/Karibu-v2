@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme.dart';
 import '../../core/api/api_client.dart';
@@ -40,10 +41,42 @@ class _AccountProfileSectionState extends ConsumerState<AccountProfileSection> {
   bool _changingPassword = false;
   bool _savingPassword = false;
 
+  final _apiUrlCtrl = TextEditingController();
+  bool _savingApiUrl = false;
+
   @override
   void initState() {
     super.initState();
     _hydrateFromAuth();
+    _loadApiUrlOverride();
+  }
+
+  Future<void> _loadApiUrlOverride() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _apiUrlCtrl.text = prefs.getString(ApiClient.apiUrlPreferenceKey) ?? '';
+    });
+  }
+
+  /// L'URL est lue au démarrage de l'app (voir ApiClient.create) : le champ
+  /// enregistre le réglage, la prise en compte demande un relancement.
+  Future<void> _saveApiUrl() async {
+    setState(() => _savingApiUrl = true);
+    final prefs = await SharedPreferences.getInstance();
+    final value = _apiUrlCtrl.text.trim();
+    if (value.isEmpty) {
+      await prefs.remove(ApiClient.apiUrlPreferenceKey);
+    } else {
+      await prefs.setString(ApiClient.apiUrlPreferenceKey, value);
+    }
+    if (!mounted) return;
+    setState(() => _savingApiUrl = false);
+    showKaribuSnackBar(
+      context,
+      message: 'Serveur enregistré — relancez l\'app pour l\'appliquer',
+      tone: KaribuSnackBarTone.success,
+    );
   }
 
   @override
@@ -70,6 +103,7 @@ class _AccountProfileSectionState extends ConsumerState<AccountProfileSection> {
     _currentPwCtrl.dispose();
     _newPwCtrl.dispose();
     _confirmPwCtrl.dispose();
+    _apiUrlCtrl.dispose();
     super.dispose();
   }
 
@@ -296,6 +330,29 @@ class _AccountProfileSectionState extends ConsumerState<AccountProfileSection> {
                     ),
                   ]
                 : const [_InfoRow(label: 'Mot de passe', value: '••••••••')],
+          ),
+        ),
+        const SizedBox(height: 16),
+        KaribuSectionCard(
+          title: const Text('Serveur'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KaribuTextField(
+                label: 'URL de l\'API (optionnel)',
+                controller: _apiUrlCtrl,
+                hint: 'Ex. http://192.168.1.10:8000/api',
+                helper:
+                    'Force le serveur joint par l\'app, sans recompiler. Vide = valeur par défaut (build ou émulateur). Pris en compte au prochain lancement.',
+                keyboardType: TextInputType.url,
+              ),
+              const SizedBox(height: 12),
+              KaribuButton(
+                label: 'Enregistrer le serveur',
+                loading: _savingApiUrl,
+                onPressed: _savingApiUrl ? null : _saveApiUrl,
+              ),
+            ],
           ),
         ),
         if (widget.showLogoutButton) ...[

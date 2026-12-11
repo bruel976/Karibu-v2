@@ -107,3 +107,7 @@ jobs:
         # sensible aux variations de rendu inter-environnements. Ils se
         # relancent à la demande avec `flutter test --tags golden`.
         run: flutter test --exclude-tags golden
+
+      - name: Build APK debug
+        # Prouve que l'app se lie pour Android (les tests seuls ne le font pas).
+        run: flutter build apk --debug
