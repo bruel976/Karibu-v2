@@ -114,6 +114,14 @@ jobs:
         # relancent à la demande avec `flutter test --tags golden`.
         run: flutter test --exclude-tags golden
 
+      - name: Installer Java 17
+        # Le JDK par défaut du runner est trop récent pour le couple
+        # Gradle/AGP du projet : l'APK ne se construit pas avec.
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Build APK debug
         # Prouve que l'app se lie pour Android (les tests seuls ne le font pas).
         run: flutter build apk --debug
