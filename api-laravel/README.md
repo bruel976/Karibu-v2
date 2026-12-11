@@ -43,6 +43,13 @@ payée et une en attente. Le seeder est idempotent (rejouable) et refuse de
 tourner en production (`APP_ENV=production`). Il n'est jamais appelé par
 `DatabaseSeeder`.
 
+Identifiants de démonstration (côté tenant) :
+
+- Référent : `referent@demo.karibu-dagoni.test` / `DemoPassword123!`
+- Employés (connexion OTP par e-mail ou téléphone, sans mot de passe) :
+  `fatima.mbae@demo.karibu-dagoni.test`, `ibrahim.abdou@demo.karibu-dagoni.test`,
+  `sitti.halima@demo.karibu-dagoni.test`
+
 ## Tests
 
 ```bash
