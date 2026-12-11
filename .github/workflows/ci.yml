@@ -41,7 +41,10 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Générer la clé d'application
-        run: php artisan key:generate
+        # key:generate écrit dans .env : sans ce fichier (checkout nu), il échoue.
+        run: |
+          cp .env.example .env
+          php artisan key:generate
 
       - name: Tests (PHPUnit)
         run: php artisan test
@@ -94,6 +97,9 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Épingle la version lue en développement : le stable du moment
+          # (3.50+) déprécie l'import material.dart et fait échouer analyze.
+          flutter-version: "3.44.4"
           cache: true
 
       - name: Installer les dépendances (pub)
